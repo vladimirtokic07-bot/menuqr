@@ -63,7 +63,7 @@ Files: docs/seed.sql (owner_id column + owner RLS policies), lib/auth.ts (sessio
 Verify: logged-out visit to /dashboard redirects to /login; the owner can read and update their own business, category, and menu_item rows; the owner can read only their own menu_scans; the owner cannot read or update another owner's rows.
 Commit: feat: add ownership model and dashboard route protection
 
-## [ ] P3-T3 - Dashboard live data
+## [x] P3-T3 - Dashboard live data
 Goal: replace the mock dashboard with real categories/items fetched via the owner session; fix the 2 pre-existing TS errors in app/dashboard/page.tsx as part of the rewrite.
 Files: app/dashboard/page.tsx (rewrite)
 Verify: /dashboard renders Olive & Salt categories/items from Supabase; typecheck/build passes with no TS errors.
