@@ -69,7 +69,7 @@ Files: app/dashboard/page.tsx (rewrite)
 Verify: /dashboard renders Olive & Salt categories/items from Supabase; typecheck/build passes with no TS errors.
 Commit: feat: load dashboard data from supabase
 
-## [ ] P3-T4 - Item editing
+## [x] P3-T4 - Item editing
 Goal: edit price/description/is_active from the dashboard via a server action; the guest menu reflects changes after refresh.
 Files: app/dashboard/page.tsx, lib/actions.ts (new server action)
 Verify: changing a price in the dashboard shows the new price on /m/olive-salt after refresh; toggling is_active hides the item from the guest menu.
