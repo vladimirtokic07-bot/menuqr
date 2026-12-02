@@ -16,3 +16,6 @@ node_modules
 .DS_Store
 next-env.d.ts
 *.tsbuildinfo
+
+# Windows shortcut files
+*.lnk
