@@ -6,6 +6,7 @@ export type DashboardItem = {
   description: string
   category: string
   price: string
+  priceCents: number
   isActive: boolean
 }
 
@@ -43,6 +44,7 @@ export function buildDashboardItems(
     description: item.description ?? "",
     category: categoryNameById.get(item.category_id) ?? "",
     price: formatPrice(item.price_cents),
+    priceCents: item.price_cents,
     isActive: item.is_active,
   }))
 }

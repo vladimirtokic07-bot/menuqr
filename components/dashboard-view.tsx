@@ -8,6 +8,7 @@ import {
   ExternalLink,
   LayoutGrid,
   Menu,
+  Pencil,
   QrCode,
   Search,
   Settings,
@@ -15,7 +16,9 @@ import {
   UtensilsCrossed,
 } from "lucide-react"
 
+import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { EditItemDialog } from "@/components/edit-item-dialog"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -134,6 +137,7 @@ export function DashboardView({
 }: DashboardViewProps) {
   const [search, setSearch] = useState("")
   const [category, setCategory] = useState("all")
+  const [editingItem, setEditingItem] = useState<DashboardItem | null>(null)
 
   const filteredItems = useMemo(
     () => filterItems(items, search, category),
@@ -360,7 +364,8 @@ export function DashboardView({
                               <TableHead className="pl-5">Item</TableHead>
                               <TableHead>Category</TableHead>
                               <TableHead>Price</TableHead>
-                              <TableHead className="pr-5">Status</TableHead>
+                              <TableHead>Status</TableHead>
+                              <TableHead className="pr-5 text-right">Actions</TableHead>
                             </TableRow>
                           </TableHeader>
                           <TableBody>
@@ -387,7 +392,7 @@ export function DashboardView({
                                 <TableCell className="font-medium text-emerald-950">
                                   {item.price}
                                 </TableCell>
-                                <TableCell className="pr-5">
+                                <TableCell>
                                   <span
                                     className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${
                                       item.isActive
@@ -402,6 +407,16 @@ export function DashboardView({
                                     />
                                     {item.isActive ? "Active" : "Paused"}
                                   </span>
+                                </TableCell>
+                                <TableCell className="pr-5 text-right">
+                                  <Button
+                                    variant="ghost"
+                                    size="icon-sm"
+                                    aria-label={`Edit ${item.name}`}
+                                    onClick={() => setEditingItem(item)}
+                                  >
+                                    <Pencil />
+                                  </Button>
                                 </TableCell>
                               </TableRow>
                             ))}
@@ -451,6 +466,12 @@ export function DashboardView({
           )}
         </main>
       </div>
+      {editingItem ? (
+        <EditItemDialog
+          item={editingItem}
+          onClose={() => setEditingItem(null)}
+        />
+      ) : null}
     </div>
   )
 }

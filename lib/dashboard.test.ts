@@ -43,6 +43,7 @@ describe("buildDashboardItems", () => {
         description: "Honey, sea salt, olive oil & sourdough",
         category: "Appetizers",
         price: "$12.00",
+        priceCents: 1200,
         isActive: true,
       },
       {
@@ -51,6 +52,7 @@ describe("buildDashboardItems", () => {
         description: "Citrus greens, crispy potatoes & dill butter",
         category: "Main courses",
         price: "$24.00",
+        priceCents: 2400,
         isActive: false,
       },
     ])
