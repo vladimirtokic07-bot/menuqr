@@ -19,6 +19,7 @@ import {
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { EditItemDialog } from "@/components/edit-item-dialog"
+import { QrCodePreview } from "@/components/qr-code"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -435,19 +436,19 @@ export function DashboardView({
                           Your QR code
                         </p>
                         <CardTitle className="mt-2 font-serif text-2xl font-normal text-white">
-                          Coming soon
+                          Scan to view menu
                         </CardTitle>
                       </div>
                       <QrCode className="size-5 text-lime-300" />
                     </div>
                   </CardHeader>
                   <CardContent className="p-5 pt-0">
-                    <div className="grid aspect-square place-items-center rounded-2xl border border-dashed border-white/20 bg-white/5 px-4 text-center text-xs text-white/50">
-                      <div>
-                        <QrCode className="mx-auto mb-2 size-8 text-lime-300" />
-                        QR preview and download arrive in P3-T5.
-                      </div>
-                    </div>
+                    {liveMenuPath ? (
+                      // slug is derived from liveMenuPath because app/dashboard/page.tsx
+                      // is out of scope for P3-T5; that page always builds liveMenuPath
+                      // as `/m/${business.slug}`, so the "/m/" prefix is guaranteed here.
+                      <QrCodePreview slug={liveMenuPath.slice("/m/".length)} />
+                    ) : null}
                     {liveMenuPath && (
                       <a
                         href={liveMenuPath}
