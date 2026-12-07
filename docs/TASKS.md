@@ -75,7 +75,7 @@ Files: app/dashboard/page.tsx, lib/actions.ts (new server action)
 Verify: changing a price in the dashboard shows the new price on /m/olive-salt after refresh; toggling is_active hides the item from the guest menu.
 Commit: feat: edit menu items from dashboard
 
-## [ ] P3-T5 - QR code
+## [x] P3-T5 - QR code
 Goal: generate a QR code for /m/[slug] using qrcode.react, encoded from the current public origin via window.location.origin (never a hardcoded localhost URL), with preview + download.
 Files: package.json (add qrcode.react), components/qr-code.tsx (new), app/dashboard/page.tsx
 Verify: dashboard shows a QR for olive-salt; scanning it with a phone opens the live menu; the download button exports an image.
