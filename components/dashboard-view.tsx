@@ -20,6 +20,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { EditItemDialog } from "@/components/edit-item-dialog"
 import { QrCodePreview } from "@/components/qr-code"
+import { signOut } from "@/lib/actions"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -231,7 +232,9 @@ export function DashboardView({
               <DropdownMenuItem>Account settings</DropdownMenuItem>
               <DropdownMenuItem>Team members</DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem>Sign out</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => void signOut()}>
+                Sign out
+              </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         </header>

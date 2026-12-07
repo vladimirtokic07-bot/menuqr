@@ -1,6 +1,7 @@
 "use server"
 
 import { revalidatePath } from "next/cache"
+import { redirect } from "next/navigation"
 
 import { getSessionUser } from "@/lib/auth"
 import { createServerSupabaseClient } from "@/lib/supabase"
@@ -113,4 +114,17 @@ export async function updateMenuItem(
   }
 
   return { ok: true }
+}
+
+/**
+ * Signs the current owner out and redirects to the login page.
+ *
+ * Uses the session-scoped server client (never the service-role key) so
+ * Supabase clears the auth cookies on the server. `redirect` throws, so this
+ * must not be wrapped in try/catch.
+ */
+export async function signOut(): Promise<void> {
+  const supabase = await createServerSupabaseClient()
+  await supabase.auth.signOut()
+  redirect("/login")
 }
