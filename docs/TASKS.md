@@ -88,7 +88,7 @@ Files: app/dashboard/page.tsx, lib/analytics.ts (new)
 Verify: each card shows the correct count based on menu_scans rows.
 Commit: feat: add scan analytics stat cards
 
-## [ ] P3-T7 - Docs sync + cleanup
+## [x] P3-T7 - Docs sync + cleanup
 Goal: make menu ordering deterministic (append `.order("name").order("id")` tie-breakers after `.order("display_order")` on the guest and dashboard category/item queries), then sync PRD/Tech/Agent/TASKS/DB to the final Phase 3 state (ownership+RLS+grants, dashboard live data, item editing via server actions with the double ownership wall, QR via `window.location.origin`, analytics with 4 metrics in UTC aggregated server-side, sign-out, standing rules) and widen `.gitignore` to `.env*` while keeping `!.env.example`.
 Files: app/m/[slug]/page.tsx, app/dashboard/page.tsx, docs/PRD.md, docs/Tech.md, docs/Agent.md, docs/TASKS.md, docs/DB.md, .gitignore
 Verify: `pnpm test` green, `tsc --noEmit` 0 errors, `pnpm build` exit 0; editing an item price keeps the guest and dashboard order identical before/after; docs match the code.
