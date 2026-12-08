@@ -48,6 +48,7 @@ Legend: [ ] todo | [x] done
 Rule: one task in progress at a time. Loop per task: spec -> plan -> review -> act -> verify -> commit.
 Board rules (same as Phase 2): per task Goal / Files / Verify / Commit; English only; strict scope; agent never pushes; checkboxes updated by human only.
 Manual steps live inside each task's Goal; the human runs them in the Supabase dashboard / SQL editor.
+Standing rules (see `Agent.md` for the full list): explicit-path commits (never `git add -A`), no history surgery without review, BOLA/BFLA checklist on every write path, no silent failures.
 
 OUT OF SCOPE for Phase 3: image uploads, multi-tenant onboarding, payments, i18n, chart libraries.
 
@@ -88,7 +89,7 @@ Verify: each card shows the correct count based on menu_scans rows.
 Commit: feat: add scan analytics stat cards
 
 ## [ ] P3-T7 - Docs sync + cleanup
-Goal: update PRD/DB/Tech and the env var list; remove leftovers (mock data, dead code).
-Files: docs/PRD.md, docs/DB.md, docs/Tech.md
-Verify: docs match reality; no leftover mock/dashboard dead code remains.
-Commit: docs: sync specs after phase 3
+Goal: make menu ordering deterministic (append `.order("name").order("id")` tie-breakers after `.order("display_order")` on the guest and dashboard category/item queries), then sync PRD/Tech/Agent/TASKS/DB to the final Phase 3 state (ownership+RLS+grants, dashboard live data, item editing via server actions with the double ownership wall, QR via `window.location.origin`, analytics with 4 metrics in UTC aggregated server-side, sign-out, standing rules) and widen `.gitignore` to `.env*` while keeping `!.env.example`.
+Files: app/m/[slug]/page.tsx, app/dashboard/page.tsx, docs/PRD.md, docs/Tech.md, docs/Agent.md, docs/TASKS.md, docs/DB.md, .gitignore
+Verify: `pnpm test` green, `tsc --noEmit` 0 errors, `pnpm build` exit 0; editing an item price keeps the guest and dashboard order identical before/after; docs match the code.
+Commit: `fix: make menu ordering deterministic` / `docs: sync specs after phase 3` / `chore: ignore all dotenv files`

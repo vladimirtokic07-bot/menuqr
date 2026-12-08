@@ -6,6 +6,7 @@
 - `id` (uuid, primary key)
 - `name` (text, e.g., "Olive & Salt")
 - `slug` (text, unique, e.g., "olive-salt")
+- `owner_id` (uuid, nullable, foreign key -> auth.users.id, `on delete set null`)
 - `created_at` (timestamp)
 
 ### 2. `categories`
@@ -42,9 +43,13 @@
 - `categories_business_name_key` — unique on `categories(business_id, name)`
 - `menu_items_business_name_key` — unique on `menu_items(business_id, name)`
 
-## Row Level Security (RLS)
-RLS is enabled on all four tables. Policies:
+## Owner Lookup Index
+- `businesses_owner_id_idx` — non-unique index on `businesses(owner_id)` (speeds up the owner RLS checks)
 
+## Row Level Security (RLS)
+RLS is enabled on all four tables.
+
+### Public (anon) policies
 | Table | Policy | Command | Rule |
 | --- | --- | --- | --- |
 | `businesses` | `public_read_businesses` | SELECT | `using (true)` |
@@ -53,6 +58,29 @@ RLS is enabled on all four tables. Policies:
 | `menu_scans` | `public_insert_scans` | INSERT | `with check (true)` |
 
 Guests (anon role) can read the menu and insert scans only. There are no public UPDATE/DELETE policies.
+
+### Owner (authenticated) policies
+Every owner policy is scoped to `businesses.owner_id = auth.uid()` (directly, or through the business that owns the row). A NULL `owner_id` never equals `auth.uid()`, so unowned rows stay invisible and immutable (fail-closed).
+
+| Table | Policy | Command | Rule |
+| --- | --- | --- | --- |
+| `businesses` | `owner_select_businesses` | SELECT | `owner_id = auth.uid()` |
+| `businesses` | `owner_update_businesses` | UPDATE | `owner_id = auth.uid()` |
+| `categories` | `owner_select_categories` | SELECT | `business_id in (select id from businesses where owner_id = auth.uid())` |
+| `categories` | `owner_update_categories` | UPDATE | `business_id in (select id from businesses where owner_id = auth.uid())` |
+| `menu_items` | `owner_select_menu_items` | SELECT | `business_id in (select id from businesses where owner_id = auth.uid())` |
+| `menu_items` | `owner_update_menu_items` | UPDATE | `business_id in (select id from businesses where owner_id = auth.uid())` |
+| `menu_scans` | `owner_select_menu_scans` | SELECT | `business_id in (select id from businesses where owner_id = auth.uid())` |
+
+The public `using (true)` SELECT policies stay active so the menu remains public by design. The owner SELECT policies are defensive/documentation only; isolation is enforced on WRITE (UPDATE).
+
+### Table privileges (grants)
+Postgres checks table privileges before RLS, so the `authenticated` role needs table-level grants before the owner policies are reachable:
+
+```sql
+grant update on businesses, categories, menu_items to authenticated;
+grant select on menu_scans to authenticated;
+```
 
 ## Scan tracking — `register_scan()`
 ```sql
