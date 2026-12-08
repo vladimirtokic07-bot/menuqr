@@ -46,6 +46,8 @@ export default async function PublicMenuPage({ params }: PageProps) {
     .select("id, name")
     .eq("business_id", business.id)
     .order("display_order")
+    .order("name")
+    .order("id")
 
   const { data: items } = await supabase
     .from("menu_items")
@@ -53,6 +55,8 @@ export default async function PublicMenuPage({ params }: PageProps) {
     .eq("business_id", business.id)
     .eq("is_active", true)
     .order("display_order")
+    .order("name")
+    .order("id")
 
   const ipHash = hashIp(ip, SCAN_HASH_SALT)
   const businessId = business.id

@@ -74,12 +74,16 @@ export default async function DashboardPage() {
         .from("categories")
         .select("id, name")
         .eq("business_id", business.id)
-        .order("display_order"),
+        .order("display_order")
+        .order("name")
+        .order("id"),
       supabase
         .from("menu_items")
         .select("id, name, description, price_cents, category_id, is_active")
         .eq("business_id", business.id)
-        .order("display_order"),
+        .order("display_order")
+        .order("name")
+        .order("id"),
       supabase
         .from("menu_scans")
         .select("scanned_at, ip_hash")
