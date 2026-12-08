@@ -81,7 +81,7 @@ Files: package.json (add qrcode.react), components/qr-code.tsx (new), app/dashbo
 Verify: dashboard shows a QR for olive-salt; scanning it with a phone opens the live menu; the download button exports an image.
 Commit: feat: add qr code preview and download
 
-## [ ] P3-T6 - Analytics
+## [x] P3-T6 - Analytics
 Goal: add stat cards for scans today / last 7 days / total / unique ip_hash (no chart library).
 Files: app/dashboard/page.tsx, lib/analytics.ts (new)
 Verify: each card shows the correct count based on menu_scans rows.
