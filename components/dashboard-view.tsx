@@ -10,9 +10,12 @@ import {
   Menu,
   Pencil,
   QrCode,
+  ScanLine,
   Search,
   Settings,
   SlidersHorizontal,
+  TrendingUp,
+  Users,
   UtensilsCrossed,
 } from "lucide-react"
 
@@ -46,6 +49,11 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { filterItems, getItemStats, type DashboardItem } from "@/lib/dashboard"
+import {
+  EMPTY_ANALYTICS,
+  type AnalyticsSummary,
+  type DailyScanCount,
+} from "@/lib/analytics"
 
 type DashboardViewProps = {
   userEmail: string | null
@@ -53,6 +61,7 @@ type DashboardViewProps = {
   liveMenuPath: string | null
   categories: string[]
   items: DashboardItem[]
+  analytics?: AnalyticsSummary
   loadError?: boolean
 }
 
@@ -102,6 +111,35 @@ function StatCard({
   )
 }
 
+function DailyBars({ daily }: { daily: DailyScanCount[] }) {
+  if (daily.length === 0) return null
+
+  const max = Math.max(1, ...daily.map((bar) => bar.count))
+
+  return (
+    <div className="flex items-end gap-2">
+      {daily.map((bar) => {
+        const empty = bar.count === 0
+        const height = empty ? 4 : Math.max(6, Math.round((bar.count / max) * 96))
+        return (
+          <div key={bar.day} className="flex flex-1 flex-col items-center gap-2">
+            <div className="flex h-24 w-full items-end">
+              <div
+                className={`w-full rounded-t-md ${
+                  empty ? "bg-stone-200" : "bg-emerald-900/80"
+                }`}
+                style={{ height: `${height}px` }}
+                title={`${bar.day}: ${bar.count}`}
+              />
+            </div>
+            <span className="text-[10px] text-stone-400">{bar.day.slice(5)}</span>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
 function StateCard({
   title,
   message,
@@ -135,6 +173,7 @@ export function DashboardView({
   liveMenuPath,
   categories,
   items,
+  analytics = EMPTY_ANALYTICS,
   loadError = false,
 }: DashboardViewProps) {
   const [search, setSearch] = useState("")
@@ -284,7 +323,7 @@ export function DashboardView({
                 )}
               </div>
 
-              <div className="mb-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                 <StatCard
                   label="Total items"
                   value={String(stats.total)}
@@ -299,17 +338,46 @@ export function DashboardView({
                 />
                 <StatCard
                   label="Scans today"
-                  value="—"
-                  detail="Coming in P3-T6 analytics"
-                  icon={QrCode}
+                  value={String(analytics.scansToday)}
+                  detail="Since UTC midnight"
+                  icon={ScanLine}
+                />
+                <StatCard
+                  label="Scans last 7 days"
+                  value={String(analytics.scans7Days)}
+                  detail="Includes today"
+                  icon={TrendingUp}
+                />
+                <StatCard
+                  label="Total scans"
+                  value={String(analytics.totalScans)}
+                  detail="All time"
+                  icon={BarChart3}
                 />
                 <StatCard
                   label="Unique visitors"
-                  value="—"
-                  detail="Coming in P3-T6 analytics"
-                  icon={BarChart3}
+                  value={String(analytics.uniqueVisitors)}
+                  detail="Distinct IPs · 7 days"
+                  icon={Users}
                 />
               </div>
+
+              <Card
+                id="analytics"
+                className="mb-8 border-stone-200/80 bg-white shadow-none"
+              >
+                <CardHeader className="flex flex-row items-center justify-between gap-3 p-5 pb-0">
+                  <CardTitle className="font-serif text-xl text-emerald-950">
+                    Scans · last 7 days
+                  </CardTitle>
+                  <span className="text-xs text-stone-400">
+                    {analytics.scans7Days} total
+                  </span>
+                </CardHeader>
+                <CardContent className="p-5">
+                  <DailyBars daily={analytics.daily} />
+                </CardContent>
+              </Card>
 
               <div className="grid gap-6 xl:grid-cols-[1fr_310px]">
                 <Card className="border-stone-200/80 bg-white shadow-none">

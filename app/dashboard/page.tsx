@@ -5,6 +5,15 @@ import {
   type DashboardCategoryRow,
   type DashboardItem,
 } from "@/lib/dashboard"
+import {
+  analyticsWindowStart,
+  buildDailyScanCounts,
+  countScansInWindow,
+  countScansToday,
+  countUniqueVisitors,
+  type AnalyticsSummary,
+  type ScanRow,
+} from "@/lib/analytics"
 import { DashboardView } from "@/components/dashboard-view"
 
 export const dynamic = "force-dynamic"
@@ -53,20 +62,43 @@ export default async function DashboardPage() {
     )
   }
 
-  const [categoriesResult, itemsResult] = await Promise.all([
-    supabase
-      .from("categories")
-      .select("id, name")
-      .eq("business_id", business.id)
-      .order("display_order"),
-    supabase
-      .from("menu_items")
-      .select("id, name, description, price_cents, category_id, is_active")
-      .eq("business_id", business.id)
-      .order("display_order"),
-  ])
+  const now = new Date()
+  // Calendar-aligned 7-day window (today + previous six UTC days). The same
+  // boundary feeds the fetch, the "last 7 days" count and the daily buckets so
+  // sum(bars) always equals scans7Days.
+  const windowStart = analyticsWindowStart(now)
 
-  if (categoriesResult.error || itemsResult.error) {
+  const [categoriesResult, itemsResult, scansResult, totalResult] =
+    await Promise.all([
+      supabase
+        .from("categories")
+        .select("id, name")
+        .eq("business_id", business.id)
+        .order("display_order"),
+      supabase
+        .from("menu_items")
+        .select("id, name, description, price_cents, category_id, is_active")
+        .eq("business_id", business.id)
+        .order("display_order"),
+      supabase
+        .from("menu_scans")
+        .select("scanned_at, ip_hash")
+        .eq("business_id", business.id)
+        .gte("scanned_at", windowStart.toISOString()),
+      supabase
+        .from("menu_scans")
+        .select("id", { count: "exact", head: true })
+        .eq("business_id", business.id),
+    ])
+
+  // Surface any query failure through the existing error state; never render
+  // silent zeros when analytics could not be loaded.
+  if (
+    categoriesResult.error ||
+    itemsResult.error ||
+    scansResult.error ||
+    totalResult.error
+  ) {
     return (
       <DashboardView
         userEmail={user.email ?? null}
@@ -84,6 +116,17 @@ export default async function DashboardPage() {
     itemsResult.data ?? [],
     categories,
   )
+  const scans = (scansResult.data ?? []) as ScanRow[]
+
+  // Aggregate on the server; only these numbers reach the client, never the raw
+  // rows (ip_hash stays out of the browser bundle).
+  const analytics: AnalyticsSummary = {
+    scansToday: countScansToday(scans, now),
+    scans7Days: countScansInWindow(scans, now),
+    totalScans: totalResult.count ?? 0,
+    uniqueVisitors: countUniqueVisitors(scans, windowStart),
+    daily: buildDailyScanCounts(scans, now),
+  }
 
   return (
     <DashboardView
@@ -92,6 +135,7 @@ export default async function DashboardPage() {
       liveMenuPath={`/m/${business.slug}`}
       categories={categories.map((category) => category.name)}
       items={items}
+      analytics={analytics}
     />
   )
 }
