@@ -113,7 +113,7 @@ Files: docs/seed.sql (bucket + storage policies), docs/DB.md (storage section)
 Verify: in Supabase SQL editor, seed.sql re-runs without errors; storage.objects policies exist for `menu-item-images` (SELECT for all, INSERT/DELETE for authenticated owners scoped to `{business_id}/` paths); another owner cannot write into this owner's folder.
 Commit: feat: add storage bucket for menu item images
 
-## [x] P4-T2 - Image upload/replace/remove in dashboard
+## [ ] P4-T2 - Image upload/replace/remove in dashboard
 Goal: in the item editor, upload a new image (replaces `image_url`), or remove it. Upload goes to `menu-item-images/{business_id}/` and stores the public URL in `menu_items.image_url`. Client-side size/type guard (<= 2 MB, jpg/png/webp); user-facing error on failure (no silent failures). Resolution of the item's business_id stays server-side (session-scoped client, never the payload).
 Files: components/edit-item-dialog.tsx, lib/actions.ts, lib/image-upload.ts (new)
 Verify: new image appears on /dashboard and /m/olive-salt after refresh; remove clears the image everywhere; oversized/wrong-type file shows a user-facing error.

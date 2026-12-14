@@ -60,36 +60,73 @@ describe("imageExtension", () => {
 })
 
 describe("buildImageObjectPath", () => {
+  const BIZ = "3f2b8c1a-9d4e-4f6a-8b2c-1d5e7f9a0b3c"
+  const TOKEN = "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d"
+
   it("builds a path with the business folder first", () => {
-    const path = buildImageObjectPath("biz-1", "image/jpeg", "tok")
-    expect(path).toBe("biz-1/tok.jpg")
+    const path = buildImageObjectPath(BIZ, "image/jpeg", TOKEN)
+    expect(path).toBe(`${BIZ}/${TOKEN}.jpg`)
   })
 
   it("supports png and webp extensions", () => {
-    expect(buildImageObjectPath("biz-1", "image/png", "t")).toBe("biz-1/t.png")
-    expect(buildImageObjectPath("biz-1", "image/webp", "t")).toBe("biz-1/t.webp")
-  })
-
-  it("trims the business id and token", () => {
-    expect(buildImageObjectPath("  biz-1  ", "image/jpeg", "  tok  ")).toBe(
-      "biz-1/tok.jpg",
+    expect(buildImageObjectPath(BIZ, "image/png", TOKEN)).toBe(
+      `${BIZ}/${TOKEN}.png`,
+    )
+    expect(buildImageObjectPath(BIZ, "image/webp", TOKEN)).toBe(
+      `${BIZ}/${TOKEN}.webp`,
     )
   })
 
-  it("throws for an empty business id", () => {
-    expect(() => buildImageObjectPath("  ", "image/jpeg", "tok")).toThrow(
-      /business id/i,
+  it("accepts uppercase hex uuids", () => {
+    expect(buildImageObjectPath(BIZ.toUpperCase(), "image/jpeg", TOKEN)).toBe(
+      `${BIZ.toUpperCase()}/${TOKEN}.jpg`,
     )
   })
 
-  it("throws for an empty token", () => {
-    expect(() => buildImageObjectPath("biz-1", "image/jpeg", " ")).toThrow(
-      /token/i,
+  it("trims surrounding whitespace", () => {
+    expect(buildImageObjectPath(`  ${BIZ}  `, "image/jpeg", `  ${TOKEN}  `)).toBe(
+      `${BIZ}/${TOKEN}.jpg`,
     )
   })
 
-  it("throws for an unsupported type", () => {
-    expect(() => buildImageObjectPath("biz-1", "image/gif", "tok")).toThrow(
+  it("rejects an empty business id", () => {
+    expect(() => buildImageObjectPath("  ", "image/jpeg", TOKEN)).toThrow(
+      /business id is invalid/i,
+    )
+  })
+
+  it("rejects a non-uuid business id", () => {
+    expect(() => buildImageObjectPath("biz-1", "image/jpeg", TOKEN)).toThrow(
+      /business id is invalid/i,
+    )
+  })
+
+  it("rejects a path traversal in the business id", () => {
+    expect(() => buildImageObjectPath("../other", "image/jpeg", TOKEN)).toThrow(
+      /business id is invalid/i,
+    )
+  })
+
+  it("rejects an empty token", () => {
+    expect(() => buildImageObjectPath(BIZ, "image/jpeg", " ")).toThrow(
+      /token is invalid/i,
+    )
+  })
+
+  it("rejects a non-uuid token", () => {
+    expect(() => buildImageObjectPath(BIZ, "image/jpeg", "tok")).toThrow(
+      /token is invalid/i,
+    )
+  })
+
+  it("rejects a path traversal in the token", () => {
+    expect(() => buildImageObjectPath(BIZ, "image/jpeg", "../../x")).toThrow(
+      /token is invalid/i,
+    )
+  })
+
+  it("rejects an unsupported type", () => {
+    expect(() => buildImageObjectPath(BIZ, "image/gif", TOKEN)).toThrow(
       /unsupported/i,
     )
   })

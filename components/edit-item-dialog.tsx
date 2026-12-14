@@ -1,7 +1,14 @@
 "use client"
 
 import { useRouter } from "next/navigation"
-import { useRef, useState, useTransition, type ChangeEvent, type FormEvent } from "react"
+import {
+  useEffect,
+  useRef,
+  useState,
+  useTransition,
+  type ChangeEvent,
+  type FormEvent,
+} from "react"
 import { ImagePlus, Trash2 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -51,6 +58,14 @@ export function EditItemDialog({ item, onClose }: EditItemDialogProps) {
   const [pending, startTransition] = useTransition()
   const [imagePending, startImageTransition] = useTransition()
 
+  // Single blob-URL owner: the cleanup runs on every replacement and on
+  // unmount, so no explicit revoke is needed elsewhere.
+  useEffect(() => {
+    return () => {
+      if (previewUrl) URL.revokeObjectURL(previewUrl)
+    }
+  }, [previewUrl])
+
   function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0] ?? null
     setImageError(null)
@@ -85,7 +100,14 @@ export function EditItemDialog({ item, onClose }: EditItemDialogProps) {
     setImageError(null)
 
     startImageTransition(async () => {
-      const result = await updateItemImage({ id: item.id }, file)
+      let result
+
+      try {
+        result = await updateItemImage({ id: item.id }, file)
+      } catch {
+        setImageError("Image upload failed. Please try again.")
+        return
+      }
 
       if (!result.ok) {
         setImageError(result.error)
@@ -117,12 +139,19 @@ export function EditItemDialog({ item, onClose }: EditItemDialogProps) {
     }
 
     startTransition(async () => {
-      const result = await updateMenuItem({
-        id: item.id,
-        priceCents,
-        description,
-        isActive,
-      })
+      let result
+
+      try {
+        result = await updateMenuItem({
+          id: item.id,
+          priceCents,
+          description,
+          isActive,
+        })
+      } catch {
+        setError("Something went wrong. Please try again.")
+        return
+      }
 
       if (!result.ok) {
         setError(result.error)
@@ -159,7 +188,8 @@ export function EditItemDialog({ item, onClose }: EditItemDialogProps) {
             <div className="flex items-center gap-3">
               <div className="grid size-20 shrink-0 place-items-center overflow-hidden rounded-lg border border-stone-200 bg-stone-50">
                 {shownImage ? (
-                  // eslint-disable-next-line @next/next/no-img-element
+                  // Plain img on purpose: remote Supabase Storage URL, no
+                  // next/image loader is configured for this project.
                   <img
                     src={shownImage}
                     alt=""

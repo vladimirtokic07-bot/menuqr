@@ -75,9 +75,11 @@ export async function updateMenuItem(
     return { ok: false, error: "Could not load the item." }
   }
 
-  // Note: foreign items resolve to "Item not found." on purpose. The RLS-scoped
-  // SELECT filters out rows owned by other businesses, so a missing row and a
-  // foreign row look identical here - this avoids leaking item existence.
+  // Note: foreign items resolve to "Item not found." on purpose. The public
+  // SELECT policy exposes every menu_items row, so RLS is NOT what hides
+  // foreign rows here: the explicit ownership wall below is. A missing row and
+  // a foreign row still produce the same message, which avoids leaking item
+  // existence.
   if (!item) {
     return { ok: false, error: "Item not found." }
   }
@@ -157,7 +159,8 @@ function parseImageTargetId(input: unknown): string | null {
  * Security layering (BOLA / BFLA):
  *  1. Validate the file (size + MIME) and the target id before any I/O.
  *  2. Resolve the owner from the session (never a client-supplied id).
- *  3. Load the item with the session-scoped client; RLS hides foreign rows.
+ *  3. Load the item, then reject it when its business is not one of the
+ *     owner's (first wall; the public SELECT policy does not scope reads).
  *  4. Upload under `{business_id}/...` - storage policies check the folder
  *     against `businesses.owner_id = auth.uid()` (second wall).
  *  5. Scope the UPDATE by business_id and rely on RLS as the final wall.
@@ -191,8 +194,26 @@ export async function updateItemImage(
 
   const supabase = await createServerSupabaseClient()
 
-  // RLS scopes this SELECT to the owner's businesses; a foreign item is
-  // indistinguishable from a missing one (no existence leak).
+  // Owners resolve their business(es) from the session, not from the payload.
+  const { data: businesses, error: businessError } = await supabase
+    .from("businesses")
+    .select("id, slug")
+    .eq("owner_id", user.id)
+
+  if (businessError) {
+    return { ok: false, error: "Could not verify ownership." }
+  }
+
+  if (!businesses || businesses.length === 0) {
+    return { ok: false, error: "No business is linked to this account." }
+  }
+
+  const ownerBusinessIds = businesses.map((business) => business.id)
+
+  // The public SELECT policy exposes every menu_items row, so this read is NOT
+  // ownership-scoped by RLS. The explicit wall below is what protects foreign
+  // items; a foreign item and a missing one return the same message (no
+  // existence leak).
   const { data: item, error: itemError } = await supabase
     .from("menu_items")
     .select("id, business_id, image_url")
@@ -204,6 +225,11 @@ export async function updateItemImage(
   }
 
   if (!item) {
+    return { ok: false, error: "Item not found." }
+  }
+
+  // First ownership wall: reject foreign items before any upload.
+  if (isOwnershipMismatch(item.business_id, ownerBusinessIds)) {
     return { ok: false, error: "Item not found." }
   }
 
@@ -264,14 +290,12 @@ export async function updateItemImage(
 
   revalidatePath("/dashboard")
 
-  const { data: business } = await supabase
-    .from("businesses")
-    .select("slug")
-    .eq("id", item.business_id)
-    .maybeSingle()
+  const slug = businesses.find(
+    (business) => business.id === item.business_id,
+  )?.slug
 
-  if (business?.slug) {
-    revalidatePath(`/m/${business.slug}`)
+  if (slug) {
+    revalidatePath(`/m/${slug}`)
   }
 
   return { ok: true, imageUrl: nextUrl }

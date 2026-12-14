@@ -446,7 +446,8 @@ export function DashboardView({
                                 <TableCell className="min-w-[240px] pl-5">
                                   <div className="flex items-center gap-3">
                                     {item.imageUrl ? (
-                                      // eslint-disable-next-line @next/next/no-img-element
+                                      // Plain img on purpose: remote Supabase
+                                      // Storage URL, no next/image loader.
                                       <img
                                         src={item.imageUrl}
                                         alt=""

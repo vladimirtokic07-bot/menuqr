@@ -1,9 +1,16 @@
 // Pure validation + path helpers for menu item images (P4-T2).
 // No I/O and no Supabase imports so everything here is unit-testable.
 
+import { isUuid } from "@/lib/item-edit"
+
 export const IMAGE_BUCKET = "menu-item-images"
 
-/** Storage bucket hard limit, kept in sync with docs/seed.sql (2 MB). */
+/**
+ * Storage bucket hard limit, kept in sync with docs/seed.sql (2 MB).
+ * Transport note: the Server Action body limit is 3 MB (next.config.mjs) to
+ * leave room for multipart overhead, and Vercel caps request bodies at
+ * 4.5 MB. Do not raise one of these without the others.
+ */
 export const IMAGE_MAX_BYTES = 2 * 1024 * 1024
 
 export const ALLOWED_IMAGE_TYPES = [
@@ -55,8 +62,10 @@ export function imageExtension(type: string): string | null {
  * Object path inside the bucket: `{businessId}/{token}.{ext}`.
  *
  * The first segment MUST be the owning business id: the storage policies
- * resolve ownership through `(storage.foldername(name))[1]`. The token keeps
- * every upload unique so a replaced image never hits a stale CDN cache.
+ * resolve ownership through `(storage.foldername(name))[1]`. Both segments are
+ * validated as UUIDs so no caller can smuggle path separators or `..` into the
+ * path (defense in depth: today both values are server-generated). The token
+ * keeps every upload unique so a replaced image never hits a stale CDN cache.
  */
 export function buildImageObjectPath(
   businessId: string,
@@ -67,12 +76,12 @@ export function buildImageObjectPath(
   const trimmedToken = token.trim()
   const extension = imageExtension(type)
 
-  if (!trimmedBusinessId) {
-    throw new Error("Image business id is empty.")
+  if (!isUuid(trimmedBusinessId)) {
+    throw new Error(`Image business id is invalid: "${businessId}"`)
   }
 
-  if (!trimmedToken) {
-    throw new Error("Image token is empty.")
+  if (!isUuid(trimmedToken)) {
+    throw new Error(`Image token is invalid: "${token}"`)
   }
 
   if (!extension) {
