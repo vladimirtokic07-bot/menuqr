@@ -218,6 +218,8 @@ on conflict (id) do update set
   allowed_mime_types = excluded.allowed_mime_types;
 
 -- BOLA: an owner may write only inside folders named after their own business.
+-- NOTE: the first path segment must be read from objects.name (qualified),
+-- never a bare `name`: inside the subquery `name` would bind to businesses.name.
 drop policy if exists "menu_item_images_public_read"   on storage.objects;
 drop policy if exists "menu_item_images_owner_insert"  on storage.objects;
 drop policy if exists "menu_item_images_owner_update"  on storage.objects;
@@ -233,7 +235,7 @@ create policy "menu_item_images_owner_insert" on storage.objects
     bucket_id = 'menu-item-images'
     and exists (
       select 1 from public.businesses b
-      where b.id::text = (storage.foldername(name))[1]
+      where b.id::text = (storage.foldername(objects.name))[1]
         and b.owner_id = auth.uid()
     )
   );
@@ -244,7 +246,7 @@ create policy "menu_item_images_owner_update" on storage.objects
     bucket_id = 'menu-item-images'
     and exists (
       select 1 from public.businesses b
-      where b.id::text = (storage.foldername(name))[1]
+      where b.id::text = (storage.foldername(objects.name))[1]
         and b.owner_id = auth.uid()
     )
   )
@@ -252,7 +254,7 @@ create policy "menu_item_images_owner_update" on storage.objects
     bucket_id = 'menu-item-images'
     and exists (
       select 1 from public.businesses b
-      where b.id::text = (storage.foldername(name))[1]
+      where b.id::text = (storage.foldername(objects.name))[1]
         and b.owner_id = auth.uid()
     )
   );
@@ -263,7 +265,7 @@ create policy "menu_item_images_owner_delete" on storage.objects
     bucket_id = 'menu-item-images'
     and exists (
       select 1 from public.businesses b
-      where b.id::text = (storage.foldername(name))[1]
+      where b.id::text = (storage.foldername(objects.name))[1]
         and b.owner_id = auth.uid()
     )
   );
