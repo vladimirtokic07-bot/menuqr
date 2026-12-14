@@ -197,3 +197,71 @@ $$;
 -- Least privilege: only anon (guest menu) and authenticated may call it.
 revoke all on function public.register_scan(uuid, text) from public;
 grant execute on function public.register_scan(uuid, text) to anon, authenticated;
+
+-- ===== Storage: menu item images (P4-T1) =====
+-- Public bucket for dish photos. Objects live under {business_id}/... so the
+-- storage policies can resolve ownership through businesses.owner_id.
+-- Manual step: run this section in the Supabase SQL editor.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values (
+  'menu-item-images',
+  'menu-item-images',
+  true,
+  2097152, -- 2 MB
+  array['image/jpeg', 'image/png', 'image/webp']
+)
+on conflict (id) do update set
+  public             = excluded.public,
+  file_size_limit    = excluded.file_size_limit,
+  allowed_mime_types = excluded.allowed_mime_types;
+
+-- BOLA: an owner may write only inside folders named after their own business.
+drop policy if exists "menu_item_images_public_read"   on storage.objects;
+drop policy if exists "menu_item_images_owner_insert"  on storage.objects;
+drop policy if exists "menu_item_images_owner_update"  on storage.objects;
+drop policy if exists "menu_item_images_owner_delete"  on storage.objects;
+
+create policy "menu_item_images_public_read" on storage.objects
+  for select
+  using (bucket_id = 'menu-item-images');
+
+create policy "menu_item_images_owner_insert" on storage.objects
+  for insert to authenticated
+  with check (
+    bucket_id = 'menu-item-images'
+    and exists (
+      select 1 from public.businesses b
+      where b.id::text = (storage.foldername(name))[1]
+        and b.owner_id = auth.uid()
+    )
+  );
+
+create policy "menu_item_images_owner_update" on storage.objects
+  for update to authenticated
+  using (
+    bucket_id = 'menu-item-images'
+    and exists (
+      select 1 from public.businesses b
+      where b.id::text = (storage.foldername(name))[1]
+        and b.owner_id = auth.uid()
+    )
+  )
+  with check (
+    bucket_id = 'menu-item-images'
+    and exists (
+      select 1 from public.businesses b
+      where b.id::text = (storage.foldername(name))[1]
+        and b.owner_id = auth.uid()
+    )
+  );
+
+create policy "menu_item_images_owner_delete" on storage.objects
+  for delete to authenticated
+  using (
+    bucket_id = 'menu-item-images'
+    and exists (
+      select 1 from public.businesses b
+      where b.id::text = (storage.foldername(name))[1]
+        and b.owner_id = auth.uid()
+    )
+  );

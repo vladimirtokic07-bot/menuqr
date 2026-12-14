@@ -90,3 +90,25 @@ register_scan(p_business_id uuid, p_ip_hash text) returns void
 - Dedupe: inserts a new row only if no row exists for the same `(business_id, ip_hash)` within the last 24 hours.
 - Privileges: `execute` granted to `anon` and `authenticated` only.
 - `ip_hash` is computed in the app as `sha256(ip + SCAN_HASH_SALT)` (see `app/m/[slug]/page.tsx`); raw IPs are never stored.
+
+## Storage (menu item images) - P4-T1
+
+### Bucket
+| Setting | Value |
+| --- | --- |
+| Bucket id | `menu-item-images` |
+| Public | yes (guests read dish photos on the public menu) |
+| File size limit | 2 MB |
+| Allowed MIME types | `image/jpeg`, `image/png`, `image/webp` |
+
+Object path convention: `{business_id}/{filename}`. The first path segment is always the owning business id, which is what the policies below check.
+
+### Storage policies (`storage.objects`)
+| Policy | Command | Role | Rule |
+| --- | --- | --- | --- |
+| `menu_item_images_public_read` | SELECT | all | `bucket_id = 'menu-item-images'` |
+| `menu_item_images_owner_insert` | INSERT | authenticated | bucket matches AND `{business_id}` belongs to `auth.uid()` |
+| `menu_item_images_owner_update` | UPDATE | authenticated | same ownership check on USING and WITH CHECK |
+| `menu_item_images_owner_delete` | DELETE | authenticated | same ownership check |
+
+Ownership is resolved through `businesses.owner_id = auth.uid()`, so an owner can never write into another owner's folder (BOLA). The app stores the public URL in `menu_items.image_url`; the guest menu renders it as-is.

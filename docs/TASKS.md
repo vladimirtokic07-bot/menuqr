@@ -93,3 +93,52 @@ Goal: make menu ordering deterministic (append `.order("name").order("id")` tie-
 Files: app/m/[slug]/page.tsx, app/dashboard/page.tsx, docs/PRD.md, docs/Tech.md, docs/Agent.md, docs/TASKS.md, docs/DB.md, .gitignore
 Verify: `pnpm test` green, `tsc --noEmit` 0 errors, `pnpm build` exit 0; editing an item price keeps the guest and dashboard order identical before/after; docs match the code.
 Commit: `fix: make menu ordering deterministic` / `docs: sync specs after phase 3` / `chore: ignore all dotenv files`
+
+---
+
+## Phase 4: Images & languages
+
+Legend: [ ] todo | [x] done
+Rule: one task in progress at a time. Loop per task: spec -> plan -> review -> act -> verify -> commit.
+Board rules (same as Phase 3): per task Goal / Files / Verify / Commit; English only; strict scope; checkboxes updated by human only.
+Manual steps live inside each task's Goal; the human runs them in the Supabase dashboard / SQL editor.
+Standing rules (see `Agent.md` for the full list): explicit-path commits (never `git add -A`), no history surgery without review, BOLA/BFLA checklist on every write path, no silent failures.
+Push rule (user grant, 2026-12-14): the user has authorized the agent to run `git push` after each committed task. This grant is NOT written into `Agent.md`; the standing "agent never pushes" rule there stays as-is for any future session without an explicit grant.
+
+OUT OF SCOPE for Phase 4: image optimization pipeline, auto-translation, payments, multi-tenant onboarding, chart libraries.
+
+## [x] P4-T1 - Storage bucket + policies for item images
+Goal: create a public Supabase Storage bucket `menu-item-images` (idempotent, 2 MB limit, jpg/png/webp). Public read for guests; authenticated owners may upload/delete ONLY inside their own business folder (`{business_id}/...`) via storage policies that resolve ownership through `businesses.owner_id = auth.uid()` (BOLA checklist). Update DB.md with the storage model. Manual step: run seed.sql in the Supabase SQL editor.
+Files: docs/seed.sql (bucket + storage policies), docs/DB.md (storage section)
+Verify: in Supabase SQL editor, seed.sql re-runs without errors; storage.objects policies exist for `menu-item-images` (SELECT for all, INSERT/DELETE for authenticated owners scoped to `{business_id}/` paths); another owner cannot write into this owner's folder.
+Commit: feat: add storage bucket for menu item images
+
+## [ ] P4-T2 - Image upload/replace/remove in dashboard
+Goal: in the item editor, upload a new image (replaces `image_url`), or remove it. Upload goes to `menu-item-images/{business_id}/` and stores the public URL in `menu_items.image_url`. Client-side size/type guard (<= 2 MB, jpg/png/webp); user-facing error on failure (no silent failures). Resolution of the item's business_id stays server-side (session-scoped client, never the payload).
+Files: components/edit-item-dialog.tsx, lib/actions.ts, lib/image-upload.ts (new)
+Verify: new image appears on /dashboard and /m/olive-salt after refresh; remove clears the image everywhere; oversized/wrong-type file shows a user-facing error.
+Commit: feat: upload and remove menu item images from dashboard
+
+## [ ] P4-T3 - Add new menu item (with image)
+Goal: "Add item" flow in the dashboard: name, category, price, description, badges, allergens, calories, optional image. Server action follows the BOLA/BFLA checklist (validate -> session owner -> ownership -> scoped insert -> RLS last wall).
+Files: lib/actions.ts (createMenuItem), lib/item-create.ts (new), components/add-item-dialog.tsx (new), app/dashboard/page.tsx, components/dashboard-view.tsx
+Verify: new item shows in dashboard and guest menu after refresh; item lands in the chosen category; anonymous calls are rejected.
+Commit: feat: add menu items from dashboard
+
+## [ ] P4-T4 - Delete menu item
+Goal: delete action with a confirm step; guest menu hides the item after refresh. BOLA checklist on the delete path.
+Files: lib/actions.ts (deleteMenuItem), components/dashboard-view.tsx
+Verify: item disappears from dashboard and guest menu; deleting another owner's item is rejected server-side.
+Commit: feat: delete menu items from dashboard
+
+## [ ] P4-T5 - Guest menu languages (EN/ES/FR)
+Goal: make the design's EN/ES/FR switcher real. Spec first: choose between per-language columns (name_en/name_es/name_fr) and a `menu_item_translations` table; document the decision in DB.md. UI labels (search placeholder, allergens, nutrition, empty states) translate too. Default language EN; missing translations fall back to EN.
+Files: docs/DB.md, docs/seed.sql, app/m/[slug]/page.tsx, components/guest-menu-view.tsx, lib/i18n.ts (new)
+Verify: switching language shows translated item names/descriptions and UI labels; fallback works for untranslated items; deterministic ordering unchanged.
+Commit: feat: translate guest menu (en/es/fr)
+
+## [ ] P4-T6 - Docs sync + phase close
+Goal: sync PRD.md/Tech.md/DB.md/TASKS.md with the final Phase 4 state (images, add/delete, languages). Close the phase.
+Files: docs/PRD.md, docs/Tech.md, docs/DB.md, docs/TASKS.md
+Verify: `pnpm test` green, `tsc --noEmit` 0 errors, `pnpm build` exit 0; docs match the code.
+Commit: docs: sync specs after phase 4
