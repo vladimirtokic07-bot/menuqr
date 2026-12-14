@@ -21,6 +21,7 @@ const rows: DashboardMenuItemRow[] = [
     price_cents: 1200,
     category_id: "cat-app",
     is_active: true,
+    image_url: "https://x.supabase.co/storage/v1/object/public/menu-item-images/b/1.jpg",
   },
   {
     id: "2",
@@ -45,6 +46,8 @@ describe("buildDashboardItems", () => {
         price: "$12.00",
         priceCents: 1200,
         isActive: true,
+        imageUrl:
+          "https://x.supabase.co/storage/v1/object/public/menu-item-images/b/1.jpg",
       },
       {
         id: "2",
@@ -54,6 +57,7 @@ describe("buildDashboardItems", () => {
         price: "$24.00",
         priceCents: 2400,
         isActive: false,
+        imageUrl: null,
       },
     ])
   })

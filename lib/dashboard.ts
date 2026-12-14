@@ -8,6 +8,7 @@ export type DashboardItem = {
   price: string
   priceCents: number
   isActive: boolean
+  imageUrl: string | null
 }
 
 export type DashboardMenuItemRow = {
@@ -17,6 +18,7 @@ export type DashboardMenuItemRow = {
   price_cents: number
   category_id: string
   is_active: boolean
+  image_url?: string | null
 }
 
 export type DashboardCategoryRow = {
@@ -46,6 +48,7 @@ export function buildDashboardItems(
     price: formatPrice(item.price_cents),
     priceCents: item.price_cents,
     isActive: item.is_active,
+    imageUrl: item.image_url ?? null,
   }))
 }
 

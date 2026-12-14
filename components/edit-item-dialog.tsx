@@ -1,7 +1,8 @@
 "use client"
 
 import { useRouter } from "next/navigation"
-import { useState, useTransition, type FormEvent } from "react"
+import { useRef, useState, useTransition, type ChangeEvent, type FormEvent } from "react"
+import { ImagePlus, Trash2 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -16,13 +17,14 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
-import { updateMenuItem } from "@/lib/actions"
+import { updateItemImage, updateMenuItem } from "@/lib/actions"
 import type { DashboardItem } from "@/lib/dashboard"
 import {
   DESCRIPTION_MAX_LENGTH,
   centsToInputString,
   parsePriceToCents,
 } from "@/lib/item-edit"
+import { validateImageFile } from "@/lib/image-upload"
 
 type EditItemDialogProps = {
   item: DashboardItem
@@ -30,17 +32,71 @@ type EditItemDialogProps = {
 }
 
 /**
- * Modal editor for a single menu item (price, description, visibility).
+ * Modal editor for a single menu item (price, description, visibility, image).
  * Mounted only while an item is selected, so its local state initializes from
- * that item. On success the dashboard is refreshed and the dialog closes.
+ * that item. Image changes save independently from the text fields because
+ * they upload a binary file through a separate server action.
  */
 export function EditItemDialog({ item, onClose }: EditItemDialogProps) {
   const router = useRouter()
+  const fileInputRef = useRef<HTMLInputElement>(null)
   const [price, setPrice] = useState(() => centsToInputString(item.priceCents))
   const [description, setDescription] = useState(item.description)
   const [isActive, setIsActive] = useState(item.isActive)
+  const [imageUrl, setImageUrl] = useState(item.imageUrl)
+  const [pendingFile, setPendingFile] = useState<File | null>(null)
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [imageError, setImageError] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
+  const [imagePending, startImageTransition] = useTransition()
+
+  function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0] ?? null
+    setImageError(null)
+
+    if (!file) {
+      setPendingFile(null)
+      setPreviewUrl(null)
+      return
+    }
+
+    const validation = validateImageFile(file)
+
+    if (!validation.ok) {
+      setImageError(validation.error)
+      setPendingFile(null)
+      setPreviewUrl(null)
+      event.target.value = ""
+      return
+    }
+
+    setPendingFile(file)
+    setPreviewUrl(URL.createObjectURL(file))
+  }
+
+  function clearSelection() {
+    setPendingFile(null)
+    setPreviewUrl(null)
+    if (fileInputRef.current) fileInputRef.current.value = ""
+  }
+
+  function saveImage(file: File | null) {
+    setImageError(null)
+
+    startImageTransition(async () => {
+      const result = await updateItemImage({ id: item.id }, file)
+
+      if (!result.ok) {
+        setImageError(result.error)
+        return
+      }
+
+      setImageUrl(result.imageUrl)
+      clearSelection()
+      router.refresh()
+    })
+  }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -78,6 +134,9 @@ export function EditItemDialog({ item, onClose }: EditItemDialogProps) {
     })
   }
 
+  const shownImage = previewUrl ?? imageUrl
+  const imageBusy = imagePending || pending
+
   return (
     <Dialog
       open
@@ -89,11 +148,88 @@ export function EditItemDialog({ item, onClose }: EditItemDialogProps) {
         <DialogHeader>
           <DialogTitle>Edit {item.name}</DialogTitle>
           <DialogDescription>
-            Update the price, description, or visibility of this menu item.
+            Update the price, description, visibility, or photo of this menu
+            item.
           </DialogDescription>
         </DialogHeader>
 
         <form className="grid gap-4" onSubmit={handleSubmit}>
+          <div className="grid gap-1.5">
+            <Label>Image</Label>
+            <div className="flex items-center gap-3">
+              <div className="grid size-20 shrink-0 place-items-center overflow-hidden rounded-lg border border-stone-200 bg-stone-50">
+                {shownImage ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={shownImage}
+                    alt=""
+                    className="size-full object-cover"
+                  />
+                ) : (
+                  <ImagePlus className="size-5 text-stone-400" />
+                )}
+              </div>
+              <div className="flex flex-col gap-2">
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  className="hidden"
+                  onChange={handleFileChange}
+                  disabled={imageBusy}
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={imageBusy}
+                >
+                  {shownImage ? "Choose another" : "Choose image"}
+                </Button>
+                {imageUrl && !pendingFile ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="text-destructive"
+                    onClick={() => saveImage(null)}
+                    disabled={imageBusy}
+                  >
+                    <Trash2 /> Remove image
+                  </Button>
+                ) : null}
+                {pendingFile ? (
+                  <div className="flex gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => saveImage(pendingFile)}
+                      disabled={imageBusy}
+                    >
+                      {imagePending ? "Saving…" : "Save image"}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={clearSelection}
+                      disabled={imageBusy}
+                    >
+                      Cancel
+                    </Button>
+                  </div>
+                ) : null}
+              </div>
+            </div>
+            <p className="text-xs text-stone-400">JPG, PNG or WebP, up to 2 MB.</p>
+            {imageError ? (
+              <p role="alert" className="text-sm text-destructive">
+                {imageError}
+              </p>
+            ) : null}
+          </div>
+
           <div className="grid gap-1.5">
             <Label htmlFor="item-price">Price (USD)</Label>
             <Input

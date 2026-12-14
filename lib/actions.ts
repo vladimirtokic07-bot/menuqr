@@ -5,7 +5,13 @@ import { redirect } from "next/navigation"
 
 import { getSessionUser } from "@/lib/auth"
 import { createServerSupabaseClient } from "@/lib/supabase"
-import { isOwnershipMismatch, parseEditItemInput } from "@/lib/item-edit"
+import { isOwnershipMismatch, isUuid, parseEditItemInput } from "@/lib/item-edit"
+import {
+  IMAGE_BUCKET,
+  buildImageObjectPath,
+  storagePathFromPublicUrl,
+  validateImageFile,
+} from "@/lib/image-upload"
 
 export type UpdateMenuItemResult =
   | { ok: true }
@@ -127,4 +133,146 @@ export async function signOut(): Promise<void> {
   const supabase = await createServerSupabaseClient()
   await supabase.auth.signOut()
   redirect("/login")
+}
+
+export type UpdateItemImageResult =
+  | { ok: true; imageUrl: string | null }
+  | { ok: false; error: string }
+
+/** Payload shape for an image change: only the item id is trusted. */
+function parseImageTargetId(input: unknown): string | null {
+  if (typeof input !== "object" || input === null || Array.isArray(input)) {
+    return null
+  }
+
+  const record = input as Record<string, unknown>
+  const { id } = record
+
+  return isUuid(id) ? id : null
+}
+
+/**
+ * Uploads (or replaces) the image of a menu item owned by the signed-in owner.
+ *
+ * Security layering (BOLA / BFLA):
+ *  1. Validate the file (size + MIME) and the target id before any I/O.
+ *  2. Resolve the owner from the session (never a client-supplied id).
+ *  3. Load the item with the session-scoped client; RLS hides foreign rows.
+ *  4. Upload under `{business_id}/...` - storage policies check the folder
+ *     against `businesses.owner_id = auth.uid()` (second wall).
+ *  5. Scope the UPDATE by business_id and rely on RLS as the final wall.
+ *
+ * A failed UPDATE after a successful upload removes the orphaned object.
+ * Passing a null file removes the current image instead.
+ */
+export async function updateItemImage(
+  input: unknown,
+  file: File | null,
+): Promise<UpdateItemImageResult> {
+  const id = parseImageTargetId(input)
+
+  if (!id) {
+    return { ok: false, error: "Invalid input." }
+  }
+
+  if (file) {
+    const validation = validateImageFile(file)
+
+    if (!validation.ok) {
+      return { ok: false, error: validation.error }
+    }
+  }
+
+  const user = await getSessionUser()
+
+  if (!user) {
+    return { ok: false, error: "You need to sign in again." }
+  }
+
+  const supabase = await createServerSupabaseClient()
+
+  // RLS scopes this SELECT to the owner's businesses; a foreign item is
+  // indistinguishable from a missing one (no existence leak).
+  const { data: item, error: itemError } = await supabase
+    .from("menu_items")
+    .select("id, business_id, image_url")
+    .eq("id", id)
+    .maybeSingle()
+
+  if (itemError) {
+    return { ok: false, error: "Could not load the item." }
+  }
+
+  if (!item) {
+    return { ok: false, error: "Item not found." }
+  }
+
+  const previousPath = storagePathFromPublicUrl(item.image_url)
+
+  let nextUrl: string | null = null
+  let uploadedPath: string | null = null
+
+  if (file) {
+    uploadedPath = buildImageObjectPath(
+      item.business_id,
+      file.type,
+      crypto.randomUUID(),
+    )
+
+    const { error: uploadError } = await supabase.storage
+      .from(IMAGE_BUCKET)
+      .upload(uploadedPath, file, { contentType: file.type, upsert: false })
+
+    if (uploadError) {
+      return { ok: false, error: "Image upload failed. Please try again." }
+    }
+
+    const { data: publicUrl } = supabase.storage
+      .from(IMAGE_BUCKET)
+      .getPublicUrl(uploadedPath)
+
+    nextUrl = publicUrl.publicUrl
+  }
+
+  // Second ownership wall: scope by business_id; RLS is the third.
+  const { data: updated, error: updateError } = await supabase
+    .from("menu_items")
+    .update({ image_url: nextUrl })
+    .eq("id", item.id)
+    .eq("business_id", item.business_id)
+    .select("id")
+
+  if (updateError || !updated || updated.length === 0) {
+    // Never leave an orphaned object behind when the row was not updated.
+    if (uploadedPath) {
+      await supabase.storage.from(IMAGE_BUCKET).remove([uploadedPath])
+    }
+    return { ok: false, error: "Could not save the image. Please try again." }
+  }
+
+  // Best-effort cleanup of the replaced/removed object. The DB row is already
+  // correct, so a cleanup failure is logged, not surfaced as a user error.
+  if (previousPath && previousPath !== uploadedPath) {
+    const { error: removeError } = await supabase.storage
+      .from(IMAGE_BUCKET)
+      .remove([previousPath])
+
+    if (removeError) {
+      console.error("Previous image cleanup failed:", removeError.message)
+    }
+  }
+
+  revalidatePath("/dashboard")
+
+  const { data: business } = await supabase
+    .from("businesses")
+    .select("slug")
+    .eq("id", item.business_id)
+    .maybeSingle()
+
+  if (business?.slug) {
+    revalidatePath(`/m/${business.slug}`)
+  }
+
+  return { ok: true, imageUrl: nextUrl }
 }

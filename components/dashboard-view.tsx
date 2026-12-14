@@ -445,9 +445,18 @@ export function DashboardView({
                               <TableRow key={item.id}>
                                 <TableCell className="min-w-[240px] pl-5">
                                   <div className="flex items-center gap-3">
-                                    <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-[#edf2ea] text-sm font-semibold text-emerald-900">
-                                      {initials(item.name)}
-                                    </span>
+                                    {item.imageUrl ? (
+                                      // eslint-disable-next-line @next/next/no-img-element
+                                      <img
+                                        src={item.imageUrl}
+                                        alt=""
+                                        className="size-10 shrink-0 rounded-lg object-cover"
+                                      />
+                                    ) : (
+                                      <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-[#edf2ea] text-sm font-semibold text-emerald-900">
+                                        {initials(item.name)}
+                                      </span>
+                                    )}
                                     <div>
                                       <p className="font-medium text-emerald-950">
                                         {item.name}

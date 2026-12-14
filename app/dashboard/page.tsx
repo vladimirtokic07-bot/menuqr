@@ -79,7 +79,9 @@ export default async function DashboardPage() {
         .order("id"),
       supabase
         .from("menu_items")
-        .select("id, name, description, price_cents, category_id, is_active")
+        .select(
+          "id, name, description, price_cents, category_id, is_active, image_url",
+        )
         .eq("business_id", business.id)
         .order("display_order")
         .order("name")
