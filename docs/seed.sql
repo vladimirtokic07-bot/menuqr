@@ -1,7 +1,8 @@
 -- MenuQR seed - blueprint for a fresh Supabase project (Phase 2).
 -- Safe to re-run: idempotent (ON CONFLICT DO UPDATE + DROP POLICY IF EXISTS).
 -- Works on BOTH a fresh DB and an existing DB (adds missing column + unique indexes).
--- Re-running SYNCs existing rows to the perfected values below (source of truth).
+-- Re-running SYNCs existing rows to the perfected values below (source of truth),
+-- EXCEPT image_url: uploaded images are never cleared by a re-run.
 -- 1 business, 5 categories, 6 menu_items. USD, no images (MVP).
 
 create extension if not exists pgcrypto;
@@ -166,8 +167,9 @@ on conflict (business_id, name) do update set
   is_vegetarian  = excluded.is_vegetarian,
   is_chef_choice = excluded.is_chef_choice,
   allergens      = excluded.allergens,
-  calories       = excluded.calories,
-  image_url      = excluded.image_url;
+  calories       = excluded.calories;
+  -- image_url is intentionally NOT overwritten: a re-run must never clear
+  -- images uploaded from the dashboard. New rows still insert NULL above.
 
 -- ===== Scan tracking (T5): rolling 24h dedupe via SECURITY DEFINER =====
 -- Runs as the function owner, so the internal SELECT works even though the
