@@ -119,7 +119,7 @@ Files: components/edit-item-dialog.tsx, lib/actions.ts, lib/image-upload.ts (new
 Verify: new image appears on /dashboard and /m/olive-salt after refresh; remove clears the image everywhere; oversized/wrong-type file shows a user-facing error.
 Commit: feat: upload and remove menu item images from dashboard
 
-## [ ] P4-T3 - Add new menu item (with image)
+## [x] P4-T3 - Add new menu item (with image)
 Goal: "Add item" flow in the dashboard: name, category, price, description, badges, allergens, calories, optional image. Server action follows the BOLA/BFLA checklist (validate -> session owner -> ownership -> scoped insert -> RLS last wall).
 Files: lib/actions.ts (createMenuItem), lib/item-create.ts (new), components/add-item-dialog.tsx (new), app/dashboard/page.tsx, components/dashboard-view.tsx
 Verify: new item shows in dashboard and guest menu after refresh; item lands in the chosen category; anonymous calls are rejected.
