@@ -139,7 +139,7 @@ export default async function DashboardPage() {
       userEmail={user.email ?? null}
       businessName={business.name}
       liveMenuPath={`/m/${business.slug}`}
-      categories={categories.map((category) => category.name)}
+      categories={categories}
       items={items}
       analytics={analytics}
     />

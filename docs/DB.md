@@ -70,15 +70,17 @@ Every owner policy is scoped to `businesses.owner_id = auth.uid()` (directly, or
 | `categories` | `owner_update_categories` | UPDATE | `business_id in (select id from businesses where owner_id = auth.uid())` |
 | `menu_items` | `owner_select_menu_items` | SELECT | `business_id in (select id from businesses where owner_id = auth.uid())` |
 | `menu_items` | `owner_update_menu_items` | UPDATE | `business_id in (select id from businesses where owner_id = auth.uid())` |
+| `menu_items` | `owner_insert_menu_items` | INSERT | `with check (business_id in (select id from businesses where owner_id = auth.uid()))` |
 | `menu_scans` | `owner_select_menu_scans` | SELECT | `business_id in (select id from businesses where owner_id = auth.uid())` |
 
-The public `using (true)` SELECT policies stay active so the menu remains public by design. The owner SELECT policies are defensive/documentation only; isolation is enforced on WRITE (UPDATE).
+The public `using (true)` SELECT policies stay active so the menu remains public by design. The owner SELECT policies are defensive/documentation only; isolation is enforced on WRITE (UPDATE / INSERT).
 
 ### Table privileges (grants)
 Postgres checks table privileges before RLS, so the `authenticated` role needs table-level grants before the owner policies are reachable:
 
 ```sql
 grant update on businesses, categories, menu_items to authenticated;
+grant insert on menu_items to authenticated;
 grant select on menu_scans to authenticated;
 ```
 

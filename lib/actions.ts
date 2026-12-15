@@ -6,6 +6,7 @@ import { redirect } from "next/navigation"
 import { getSessionUser } from "@/lib/auth"
 import { createServerSupabaseClient } from "@/lib/supabase"
 import { isOwnershipMismatch, isUuid, parseEditItemInput } from "@/lib/item-edit"
+import { parseCreateItemInput } from "@/lib/item-create"
 import {
   IMAGE_BUCKET,
   buildImageObjectPath,
@@ -122,6 +123,144 @@ export async function updateMenuItem(
   }
 
   return { ok: true }
+}
+
+export type CreateMenuItemResult =
+  | { ok: true; itemId: string }
+  | { ok: false; error: string }
+
+/**
+ * Creates a menu item owned by the signed-in owner.
+ *
+ * Security layering (BOLA / BFLA):
+ *  1. Validate the payload before touching the database.
+ *  2. Resolve the owner from the session (never a client-supplied id).
+ *  3. Load the category and reject it before writing when its business is not
+ *     one of the owner's (first wall; the public SELECT policy does not scope
+ *     reads, so this explicit check is the wall).
+ *  4. Insert with business_id taken from the verified category, never from the
+ *     payload (second wall).
+ *  5. RLS owner_insert_menu_items is the final wall - never the only one.
+ *
+ * Server-owned columns (display_order, is_active, image_url) are not accepted
+ * from the client: new items start active, unordered (0), and without an image.
+ */
+export async function createMenuItem(
+  input: unknown,
+): Promise<CreateMenuItemResult> {
+  const parsed = parseCreateItemInput(input)
+
+  if (!parsed.ok) {
+    return { ok: false, error: parsed.error }
+  }
+
+  const {
+    name,
+    categoryId,
+    priceCents,
+    description,
+    isVegetarian,
+    isSpicy,
+    isChefChoice,
+    allergens,
+    calories,
+  } = parsed.value
+
+  const user = await getSessionUser()
+
+  if (!user) {
+    return { ok: false, error: "You need to sign in again." }
+  }
+
+  const supabase = await createServerSupabaseClient()
+
+  // Owners resolve their business(es) from the session, not from the payload.
+  const { data: businesses, error: businessError } = await supabase
+    .from("businesses")
+    .select("id, slug")
+    .eq("owner_id", user.id)
+
+  if (businessError) {
+    return { ok: false, error: "Could not verify ownership." }
+  }
+
+  if (!businesses || businesses.length === 0) {
+    return { ok: false, error: "No business is linked to this account." }
+  }
+
+  const ownerBusinessIds = businesses.map((business) => business.id)
+
+  // The public SELECT policy exposes every categories row, so RLS is NOT what
+  // hides foreign rows here: the explicit ownership wall below is. A missing
+  // row and a foreign row produce the same message (no existence leak).
+  const { data: category, error: categoryError } = await supabase
+    .from("categories")
+    .select("id, business_id")
+    .eq("id", categoryId)
+    .maybeSingle()
+
+  if (categoryError) {
+    return { ok: false, error: "Could not load the category." }
+  }
+
+  if (!category) {
+    return { ok: false, error: "Category not found." }
+  }
+
+  // First ownership wall: reject foreign categories before any write.
+  if (isOwnershipMismatch(category.business_id, ownerBusinessIds)) {
+    return { ok: false, error: "Category not found." }
+  }
+
+  // Second ownership wall: business_id comes from the verified category, never
+  // the payload. RLS owner_insert_menu_items is the third.
+  const { data: inserted, error: insertError } = await supabase
+    .from("menu_items")
+    .insert({
+      business_id: category.business_id,
+      category_id: category.id,
+      name,
+      description,
+      price_cents: priceCents,
+      display_order: 0,
+      is_active: true,
+      is_vegetarian: isVegetarian,
+      is_spicy: isSpicy,
+      is_chef_choice: isChefChoice,
+      allergens,
+      calories,
+      image_url: null,
+    })
+    .select("id")
+
+  if (insertError) {
+    // menu_items_business_name_key: one item name per business.
+    if (insertError.code === "23505") {
+      return { ok: false, error: "An item with this name already exists." }
+    }
+
+    return { ok: false, error: "Could not create the item. Please try again." }
+  }
+
+  // An RLS-blocked or missing row yields no row: never report a false success.
+  const itemId = inserted?.[0]?.id
+
+  if (typeof itemId !== "string" || itemId.length === 0) {
+    return { ok: false, error: "Could not create the item. Please try again." }
+  }
+
+  // Revalidate the dashboard and the guest menu for this business's slug.
+  const slug = businesses.find(
+    (business) => business.id === category.business_id,
+  )?.slug
+
+  revalidatePath("/dashboard")
+
+  if (slug) {
+    revalidatePath(`/m/${slug}`)
+  }
+
+  return { ok: true, itemId }
 }
 
 /**

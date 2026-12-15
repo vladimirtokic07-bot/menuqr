@@ -9,6 +9,7 @@ import {
   LayoutGrid,
   Menu,
   Pencil,
+  Plus,
   QrCode,
   ScanLine,
   Search,
@@ -21,6 +22,7 @@ import {
 
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { AddItemDialog } from "@/components/add-item-dialog"
 import { EditItemDialog } from "@/components/edit-item-dialog"
 import { QrCodePreview } from "@/components/qr-code"
 import { signOut } from "@/lib/actions"
@@ -48,7 +50,12 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { filterItems, getItemStats, type DashboardItem } from "@/lib/dashboard"
+import {
+  filterItems,
+  getItemStats,
+  type DashboardCategoryRow,
+  type DashboardItem,
+} from "@/lib/dashboard"
 import {
   EMPTY_ANALYTICS,
   type AnalyticsSummary,
@@ -59,7 +66,7 @@ type DashboardViewProps = {
   userEmail: string | null
   businessName: string | null
   liveMenuPath: string | null
-  categories: string[]
+  categories: DashboardCategoryRow[]
   items: DashboardItem[]
   analytics?: AnalyticsSummary
   loadError?: boolean
@@ -179,6 +186,7 @@ export function DashboardView({
   const [search, setSearch] = useState("")
   const [category, setCategory] = useState("all")
   const [editingItem, setEditingItem] = useState<DashboardItem | null>(null)
+  const [addingItem, setAddingItem] = useState(false)
 
   const filteredItems = useMemo(
     () => filterItems(items, search, category),
@@ -385,9 +393,14 @@ export function DashboardView({
                     <CardTitle className="font-serif text-xl text-emerald-950">
                       Menu items
                     </CardTitle>
-                    <span className="text-xs text-stone-400">
-                      {filteredItems.length} of {items.length}
-                    </span>
+                    <div className="flex items-center gap-3">
+                      <span className="text-xs text-stone-400">
+                        {filteredItems.length} of {items.length}
+                      </span>
+                      <Button size="sm" onClick={() => setAddingItem(true)}>
+                        <Plus /> Add item
+                      </Button>
+                    </div>
                   </CardHeader>
                   <CardContent className="p-0">
                     <div className="flex flex-col gap-3 border-b border-stone-100 p-4 sm:flex-row">
@@ -411,9 +424,9 @@ export function DashboardView({
                         <SelectContent>
                           <SelectGroup>
                             <SelectItem value="all">All categories</SelectItem>
-                            {categories.map((item) => (
-                              <SelectItem key={item} value={item}>
-                                {item}
+                            {categories.map((option) => (
+                              <SelectItem key={option.id} value={option.name}>
+                                {option.name}
                               </SelectItem>
                             ))}
                           </SelectGroup>
@@ -552,6 +565,12 @@ export function DashboardView({
         <EditItemDialog
           item={editingItem}
           onClose={() => setEditingItem(null)}
+        />
+      ) : null}
+      {addingItem ? (
+        <AddItemDialog
+          categories={categories}
+          onClose={() => setAddingItem(false)}
         />
       ) : null}
     </div>

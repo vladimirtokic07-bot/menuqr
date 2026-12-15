@@ -93,6 +93,7 @@ drop policy if exists "owner_select_categories" on categories;
 drop policy if exists "owner_update_categories" on categories;
 drop policy if exists "owner_select_menu_items"  on menu_items;
 drop policy if exists "owner_update_menu_items"  on menu_items;
+drop policy if exists "owner_insert_menu_items"  on menu_items;
 drop policy if exists "owner_select_menu_scans"  on menu_scans;
 
 create policy "owner_select_businesses" on businesses for select to authenticated using (owner_id = auth.uid());
@@ -103,6 +104,7 @@ create policy "owner_update_categories" on categories for update to authenticate
 
 create policy "owner_select_menu_items" on menu_items for select to authenticated using (business_id in (select id from businesses where owner_id = auth.uid()));
 create policy "owner_update_menu_items" on menu_items for update to authenticated using (business_id in (select id from businesses where owner_id = auth.uid()));
+create policy "owner_insert_menu_items" on menu_items for insert to authenticated with check (business_id in (select id from businesses where owner_id = auth.uid()));
 
 create policy "owner_select_menu_scans" on menu_scans for select to authenticated using (business_id in (select id from businesses where owner_id = auth.uid()));
 
@@ -111,6 +113,7 @@ create policy "owner_select_menu_scans" on menu_scans for select to authenticate
 -- authenticated role needs table-level grants for the owner policies above to
 -- be reachable. GRANT is idempotent (re-running is a no-op).
 grant update on businesses, categories, menu_items to authenticated;
+grant insert on menu_items to authenticated;
 grant select on menu_scans to authenticated;
 
 -- ===== Seed: business =====
