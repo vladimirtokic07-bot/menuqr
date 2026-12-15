@@ -29,6 +29,29 @@ export function isUuid(value: unknown): value is string {
 }
 
 /**
+ * Parses an action payload that only carries an item id (`{ id }`). Rejects
+ * non-objects, arrays, missing/invalid ids, and unknown fields, so a server
+ * action never accepts more than the one trusted reference from the client.
+ */
+export function parseItemIdInput(input: unknown): string | null {
+  if (typeof input !== "object" || input === null || Array.isArray(input)) {
+    return null
+  }
+
+  const record = input as Record<string, unknown>
+
+  for (const key of Object.keys(record)) {
+    if (key !== "id") {
+      return null
+    }
+  }
+
+  const { id } = record
+
+  return isUuid(id) ? id : null
+}
+
+/**
  * Parses a human-entered dollar amount (e.g. "12.00", "$12", "1,200.5")
  * into integer cents. The input is trimmed and may contain `$` and thousands
  * separators. Returns null when the value is not a non-negative amount within

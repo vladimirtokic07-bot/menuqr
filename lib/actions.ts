@@ -5,7 +5,11 @@ import { redirect } from "next/navigation"
 
 import { getSessionUser } from "@/lib/auth"
 import { createServerSupabaseClient } from "@/lib/supabase"
-import { isOwnershipMismatch, isUuid, parseEditItemInput } from "@/lib/item-edit"
+import {
+  isOwnershipMismatch,
+  parseEditItemInput,
+  parseItemIdInput,
+} from "@/lib/item-edit"
 import { parseCreateItemInput } from "@/lib/item-create"
 import {
   IMAGE_BUCKET,
@@ -280,18 +284,6 @@ export type UpdateItemImageResult =
   | { ok: true; imageUrl: string | null }
   | { ok: false; error: string }
 
-/** Payload shape for an image change: only the item id is trusted. */
-function parseImageTargetId(input: unknown): string | null {
-  if (typeof input !== "object" || input === null || Array.isArray(input)) {
-    return null
-  }
-
-  const record = input as Record<string, unknown>
-  const { id } = record
-
-  return isUuid(id) ? id : null
-}
-
 /**
  * Uploads (or replaces) the image of a menu item owned by the signed-in owner.
  *
@@ -311,7 +303,7 @@ export async function updateItemImage(
   input: unknown,
   file: File | null,
 ): Promise<UpdateItemImageResult> {
-  const id = parseImageTargetId(input)
+  const id = parseItemIdInput(input)
 
   if (!id) {
     return { ok: false, error: "Invalid input." }
@@ -438,4 +430,122 @@ export async function updateItemImage(
   }
 
   return { ok: true, imageUrl: nextUrl }
+}
+
+export type DeleteMenuItemResult =
+  | { ok: true }
+  | { ok: false; error: string }
+
+/**
+ * Permanently deletes a menu item owned by the signed-in owner.
+ *
+ * Security layering (BOLA / BFLA):
+ *  1. Validate the payload before touching the database.
+ *  2. Resolve the owner from the session (never a client-supplied id).
+ *  3. Read the item's business_id and reject it before writing when it does
+ *     not belong to one of the owner's businesses (first wall).
+ *  4. Scope the DELETE by business_id as well (second wall).
+ *  5. RLS owner_delete_menu_items is the final wall - never the only one.
+ *
+ * The image object is removed best-effort after the row is gone; a cleanup
+ * failure is logged, never surfaced as a user error (the menu is already
+ * correct without the row).
+ */
+export async function deleteMenuItem(
+  input: unknown,
+): Promise<DeleteMenuItemResult> {
+  const id = parseItemIdInput(input)
+
+  if (!id) {
+    return { ok: false, error: "Invalid input." }
+  }
+
+  const user = await getSessionUser()
+
+  if (!user) {
+    return { ok: false, error: "You need to sign in again." }
+  }
+
+  const supabase = await createServerSupabaseClient()
+
+  // Owners resolve their business(es) from the session, not from the payload.
+  const { data: businesses, error: businessError } = await supabase
+    .from("businesses")
+    .select("id, slug")
+    .eq("owner_id", user.id)
+
+  if (businessError) {
+    return { ok: false, error: "Could not verify ownership." }
+  }
+
+  if (!businesses || businesses.length === 0) {
+    return { ok: false, error: "No business is linked to this account." }
+  }
+
+  const ownerBusinessIds = businesses.map((business) => business.id)
+
+  // The public SELECT policy exposes every menu_items row, so this read is NOT
+  // ownership-scoped by RLS. The explicit wall below is what protects foreign
+  // items; a missing row and a foreign row produce the same message.
+  const { data: item, error: itemError } = await supabase
+    .from("menu_items")
+    .select("id, business_id, image_url")
+    .eq("id", id)
+    .maybeSingle()
+
+  if (itemError) {
+    return { ok: false, error: "Could not load the item." }
+  }
+
+  if (!item) {
+    return { ok: false, error: "Item not found." }
+  }
+
+  // First ownership wall: reject foreign items before any delete.
+  if (isOwnershipMismatch(item.business_id, ownerBusinessIds)) {
+    return { ok: false, error: "Item not found." }
+  }
+
+  // Second ownership wall: scope the DELETE by business_id; RLS is the third.
+  const { data: deleted, error: deleteError } = await supabase
+    .from("menu_items")
+    .delete()
+    .eq("id", item.id)
+    .eq("business_id", item.business_id)
+    .select("id")
+
+  if (deleteError) {
+    return { ok: false, error: "Delete failed. Please try again." }
+  }
+
+  // An RLS-blocked or already-removed row yields no rows: never report success.
+  if (!deleted || deleted.length === 0) {
+    return { ok: false, error: "Item not found or not owned." }
+  }
+
+  // Best-effort cleanup of the image object. The row is already gone, so a
+  // cleanup failure is logged, not surfaced as a user error.
+  const imagePath = storagePathFromPublicUrl(item.image_url)
+
+  if (imagePath) {
+    const { error: removeError } = await supabase.storage
+      .from(IMAGE_BUCKET)
+      .remove([imagePath])
+
+    if (removeError) {
+      console.error("Deleted item image cleanup failed:", removeError.message)
+    }
+  }
+
+  revalidatePath("/dashboard")
+
+  const slug = businesses.find(
+    (business) => business.id === item.business_id,
+  )?.slug
+
+  if (slug) {
+    revalidatePath(`/m/${slug}`)
+  }
+
+  return { ok: true }
 }

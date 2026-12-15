@@ -7,6 +7,7 @@ import {
   isOwnershipMismatch,
   isUuid,
   parseEditItemInput,
+  parseItemIdInput,
   parsePriceToCents,
 } from "@/lib/item-edit"
 
@@ -32,6 +33,42 @@ describe("isUuid", () => {
   it("rejects non-string values", () => {
     expect(isUuid(123)).toBe(false)
     expect(isUuid(null)).toBe(false)
+  })
+})
+
+describe("parseItemIdInput", () => {
+  it("returns the id for a valid payload", () => {
+    expect(parseItemIdInput({ id: VALID_ID })).toBe(VALID_ID)
+  })
+
+  it("accepts uppercase hex", () => {
+    expect(parseItemIdInput({ id: VALID_ID.toUpperCase() })).toBe(
+      VALID_ID.toUpperCase(),
+    )
+  })
+
+  it("rejects a non-uuid id", () => {
+    expect(parseItemIdInput({ id: "123" })).toBeNull()
+  })
+
+  it("rejects a missing id", () => {
+    expect(parseItemIdInput({})).toBeNull()
+  })
+
+  it("rejects an array", () => {
+    expect(parseItemIdInput([VALID_ID])).toBeNull()
+    expect(parseItemIdInput([])).toBeNull()
+  })
+
+  it("rejects non-object input", () => {
+    expect(parseItemIdInput(null)).toBeNull()
+    expect(parseItemIdInput(undefined)).toBeNull()
+    expect(parseItemIdInput(VALID_ID)).toBeNull()
+    expect(parseItemIdInput(42)).toBeNull()
+  })
+
+  it("rejects unknown fields", () => {
+    expect(parseItemIdInput({ id: VALID_ID, businessId: VALID_ID })).toBeNull()
   })
 })
 

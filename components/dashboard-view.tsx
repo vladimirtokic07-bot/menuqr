@@ -1,6 +1,7 @@
 "use client"
 
-import { useMemo, useState, type ReactNode } from "react"
+import { useRouter } from "next/navigation"
+import { useMemo, useState, useTransition, type ReactNode } from "react"
 import {
   BarChart3,
   ChevronDown,
@@ -15,6 +16,7 @@ import {
   Search,
   Settings,
   SlidersHorizontal,
+  Trash2,
   TrendingUp,
   Users,
   UtensilsCrossed,
@@ -22,10 +24,18 @@ import {
 
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import { AddItemDialog } from "@/components/add-item-dialog"
 import { EditItemDialog } from "@/components/edit-item-dialog"
 import { QrCodePreview } from "@/components/qr-code"
-import { signOut } from "@/lib/actions"
+import { deleteMenuItem, signOut } from "@/lib/actions"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -183,16 +193,55 @@ export function DashboardView({
   analytics = EMPTY_ANALYTICS,
   loadError = false,
 }: DashboardViewProps) {
+  const router = useRouter()
   const [search, setSearch] = useState("")
   const [category, setCategory] = useState("all")
   const [editingItem, setEditingItem] = useState<DashboardItem | null>(null)
   const [addingItem, setAddingItem] = useState(false)
+  const [deletingItem, setDeletingItem] = useState<DashboardItem | null>(null)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
+  const [deletePending, startDeleteTransition] = useTransition()
 
   const filteredItems = useMemo(
     () => filterItems(items, search, category),
     [items, search, category],
   )
   const stats = getItemStats(items)
+
+  function openDeleteDialog(item: DashboardItem) {
+    setDeleteError(null)
+    setDeletingItem(item)
+  }
+
+  function closeDeleteDialog() {
+    if (deletePending) return
+    setDeletingItem(null)
+    setDeleteError(null)
+  }
+
+  function handleDelete() {
+    if (!deletingItem) return
+    setDeleteError(null)
+
+    startDeleteTransition(async () => {
+      let result
+
+      try {
+        result = await deleteMenuItem({ id: deletingItem.id })
+      } catch {
+        setDeleteError("Something went wrong. Please try again.")
+        return
+      }
+
+      if (!result.ok) {
+        setDeleteError(result.error)
+        return
+      }
+
+      setDeletingItem(null)
+      router.refresh()
+    })
+  }
 
   const avatar = businessName
     ? initials(businessName)
@@ -504,14 +553,25 @@ export function DashboardView({
                                   </span>
                                 </TableCell>
                                 <TableCell className="pr-5 text-right">
-                                  <Button
-                                    variant="ghost"
-                                    size="icon-sm"
-                                    aria-label={`Edit ${item.name}`}
-                                    onClick={() => setEditingItem(item)}
-                                  >
-                                    <Pencil />
-                                  </Button>
+                                  <div className="flex items-center justify-end gap-1">
+                                    <Button
+                                      variant="ghost"
+                                      size="icon-sm"
+                                      aria-label={`Edit ${item.name}`}
+                                      onClick={() => setEditingItem(item)}
+                                    >
+                                      <Pencil />
+                                    </Button>
+                                    <Button
+                                      variant="ghost"
+                                      size="icon-sm"
+                                      className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                                      aria-label={`Delete ${item.name}`}
+                                      onClick={() => openDeleteDialog(item)}
+                                    >
+                                      <Trash2 />
+                                    </Button>
+                                  </div>
                                 </TableCell>
                               </TableRow>
                             ))}
@@ -572,6 +632,49 @@ export function DashboardView({
           categories={categories}
           onClose={() => setAddingItem(false)}
         />
+      ) : null}
+      {deletingItem ? (
+        <Dialog
+          open
+          onOpenChange={(next) => {
+            if (!next) closeDeleteDialog()
+          }}
+        >
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle>Delete {deletingItem.name}?</DialogTitle>
+              <DialogDescription>
+                This permanently removes the item from your dashboard and the
+                guest menu. This action cannot be undone.
+              </DialogDescription>
+            </DialogHeader>
+
+            {deleteError ? (
+              <p role="alert" className="text-sm text-destructive">
+                {deleteError}
+              </p>
+            ) : null}
+
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={closeDeleteDialog}
+                disabled={deletePending}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                onClick={handleDelete}
+                disabled={deletePending}
+              >
+                {deletePending ? "Deleting…" : "Delete item"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       ) : null}
     </div>
   )

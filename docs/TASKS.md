@@ -125,7 +125,7 @@ Files: lib/actions.ts (createMenuItem), lib/item-create.ts (new), components/add
 Verify: new item shows in dashboard and guest menu after refresh; item lands in the chosen category; anonymous calls are rejected.
 Commit: feat: add menu items from dashboard
 
-## [ ] P4-T4 - Delete menu item
+## [x] P4-T4 - Delete menu item
 Goal: delete action with a confirm step; guest menu hides the item after refresh. BOLA checklist on the delete path.
 Files: lib/actions.ts (deleteMenuItem), components/dashboard-view.tsx
 Verify: item disappears from dashboard and guest menu; deleting another owner's item is rejected server-side.
