@@ -13,10 +13,8 @@ Independent cafe and restaurant owners who want to modernize their guest experie
 4. **Authentication**: Secure login for restaurant owners (via Supabase Auth).
 5. **Database**: Supabase PostgreSQL to store businesses, menu items, categories, translations, and scan analytics.
 
-## Implemented State (Phase 4, in progress)
+## Implemented State (Phase 4)
 The app is wired to a live Supabase project. Guests and owners see real database rows, not mock data.
-
-Phase 4 tasks `P4-T1` through `P4-T5` are complete (image storage, image upload/replace/remove, add item, delete item, guest menu languages). `P4-T6` (docs sync + phase close) is still open in `TASKS.md`.
 
 ### Guest experience (public)
 - **Landing Page**: Marketing site (value proposition, features, pricing, FAQ).
@@ -38,9 +36,6 @@ Phase 4 tasks `P4-T1` through `P4-T5` are complete (image storage, image upload/
 - **QR code**: `components/qr-code.tsx` encodes `/m/[slug]` for the current public origin via `window.location.origin` (never a hardcoded localhost URL), with preview and PNG download. The origin is read client-side in an effect so it never breaks server rendering.
 - **Analytics**: Six stat cards - total items, active items, scans today, scans last 7 days, total scans, and unique visitors (distinct IP hashes in the 7-day window) - plus a 7-day daily bar chart (`lib/analytics.ts`). All day maths is UTC and calendar-aligned; aggregation happens server-side so raw rows (including `ip_hash`) never reach the browser.
 - **Sign-out**: A Server Action (`signOut()` in `lib/actions.ts`) clears the session cookies server-side and redirects to `/login`.
-
-### Planned (Phase 4)
-- **`P4-T6` - Docs sync + phase close**: Sync `PRD.md`, `Tech.md`, `DB.md`, and `TASKS.md` with the final Phase 4 state.
 
 ## Environment Variables
 Both local development (`.env.local`) and the Vercel deployment must define:
