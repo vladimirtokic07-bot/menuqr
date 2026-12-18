@@ -132,6 +132,11 @@ grant insert on menu_items to authenticated;
 grant delete on menu_items to authenticated;
 grant select on menu_scans to authenticated;
 
+-- Public read for the guest menu (P4-T5). Explicit so the public read policy
+-- is reachable even when Supabase's default privileges do not apply; without
+-- it the anon client gets 42501 and translations silently fall back to EN.
+grant select on menu_item_translations to anon, authenticated;
+
 -- ===== Seed: business =====
 insert into businesses (name, slug)
 values ('Olive & Salt', 'olive-salt')

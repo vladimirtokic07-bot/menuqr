@@ -90,14 +90,22 @@ Every owner policy is scoped to `businesses.owner_id = auth.uid()` (directly, or
 The public `using (true)` SELECT policies stay active so the menu remains public by design. The owner SELECT policies are defensive/documentation only; isolation is enforced on WRITE (UPDATE / INSERT / DELETE). `menu_item_translations` is not part of the owner write surface in Phase 4 (see the translation note above).
 
 ### Table privileges (grants)
-Postgres checks table privileges before RLS, so the `authenticated` role needs table-level grants before the owner policies are reachable:
+Postgres checks table privileges before RLS, so the roles need table-level grants before the policies are reachable:
 
 ```sql
+-- Owner write surface (authenticated)
 grant update on businesses, categories, menu_items to authenticated;
 grant insert on menu_items to authenticated;
 grant delete on menu_items to authenticated;
 grant select on menu_scans to authenticated;
+
+-- Public guest reads (anon + authenticated). Supabase's default privileges
+-- normally cover tables created in public, but this grant is explicit so the
+-- guest menu never depends on project-specific defaults.
+grant select on menu_item_translations to anon, authenticated;
 ```
+
+`menu_item_translations` has no insert/update/delete grants: translation management is not exposed yet (rows come from `docs/seed.sql`).
 
 ## Scan tracking — `register_scan()`
 ```sql
