@@ -139,7 +139,7 @@ Files: docs/DB.md, docs/seed.sql, app/m/[slug]/page.tsx, components/guest-menu-v
 Verify: switching language shows translated item names/descriptions and UI labels; fallback works for untranslated items; deterministic ordering unchanged.
 Commit: feat: translate guest menu (en/es/fr)
 
-## [ ] P4-T6 - Docs sync + phase close
+## [x] P4-T6 - Docs sync + phase close
 Goal: sync PRD.md/Tech.md/DB.md/TASKS.md with the final Phase 4 state (images, add/delete, languages). Close the phase.
 Files: docs/PRD.md, docs/Tech.md, docs/DB.md, docs/TASKS.md
 Verify: `pnpm test` green, `tsc --noEmit` 0 errors, `pnpm build` exit 0; docs match the code.
