@@ -133,7 +133,7 @@ Files: lib/actions.ts (deleteMenuItem), components/dashboard-view.tsx
 Verify: item disappears from dashboard and guest menu; deleting another owner's item is rejected server-side.
 Commit: feat: delete menu items from dashboard
 
-## [ ] P4-T5 - Guest menu languages (EN/ES/FR)
+## [x] P4-T5 - Guest menu languages (EN/ES/FR)
 Goal: make the design's EN/ES/FR switcher real. Spec first: choose between per-language columns (name_en/name_es/name_fr) and a `menu_item_translations` table; document the decision in DB.md. UI labels (search placeholder, allergens, nutrition, empty states) translate too. Default language EN; missing translations fall back to EN.
 Files: docs/DB.md, docs/seed.sql, app/m/[slug]/page.tsx, components/guest-menu-view.tsx, lib/i18n.ts (new)
 Verify: switching language shows translated item names/descriptions and UI labels; fallback works for untranslated items; deterministic ordering unchanged.
