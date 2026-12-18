@@ -5,7 +5,6 @@ import './globals.css'
 export const metadata: Metadata = {
   title: 'MenuQR — Your menu, always up-to-date',
   description: 'Create a beautiful QR-code digital menu in 5 minutes with MenuQR.',
-  generator: 'v0.app',
   icons: {
     icon: [
       {
