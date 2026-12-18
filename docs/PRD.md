@@ -11,12 +11,12 @@ Independent cafe and restaurant owners who want to modernize their guest experie
 2. **Guest Menu (`/m/[slug]`)**: Mobile-first, dynamic menu viewed by guests after scanning a QR code. Includes categories, item details (allergens, calories, photos), and a "Call waiter" button.
 3. **Owner Dashboard (`/dashboard`)**: Protected route where owners can add, edit, and delete menu items (price, description, visibility, photo), view scan analytics, and download their unique QR code.
 4. **Authentication**: Secure login for restaurant owners (via Supabase Auth).
-5. **Database**: Supabase PostgreSQL to store businesses, menu items, categories, translations (planned), and scan analytics.
+5. **Database**: Supabase PostgreSQL to store businesses, menu items, categories, translations, and scan analytics.
 
 ## Implemented State (Phase 4, in progress)
 The app is wired to a live Supabase project. Guests and owners see real database rows, not mock data.
 
-Phase 4 tasks `P4-T1` through `P4-T4` are complete (image storage, image upload/replace/remove, add item, delete item). `P4-T5` (guest menu languages EN/ES/FR) and `P4-T6` (docs sync + phase close) are still open in `TASKS.md`.
+Phase 4 tasks `P4-T1` through `P4-T5` are complete (image storage, image upload/replace/remove, add item, delete item, guest menu languages). `P4-T6` (docs sync + phase close) is still open in `TASKS.md`.
 
 ### Guest experience (public)
 - **Landing Page**: Marketing site (value proposition, features, pricing, FAQ).
@@ -24,7 +24,7 @@ Phase 4 tasks `P4-T1` through `P4-T4` are complete (image storage, image upload/
 - **Deterministic ordering**: Categories and items are ordered by `display_order`, then `name`, then `id`, so ties never reorder after an edit.
 - **Not-found state**: Unknown slugs render a friendly 404 page (`app/m/[slug]/not-found.tsx`).
 - **Scan tracking**: Every guest menu view hashes the visitor IP with `sha256(ip + SCAN_HASH_SALT)` and records one row in `menu_scans` via the `register_scan()` RPC. Duplicate scans from the same hash within a rolling 24h window are ignored (dedupe inside the function).
-- **Languages**: The EN/ES/FR switcher is currently visual only; real translations are planned in `P4-T5`.
+- **Languages (EN/ES/FR)**: The language switcher translates item names/descriptions (from `menu_item_translations`, with English stored on `menu_items`) and guest UI labels/badges (from `lib/i18n.ts`). English is the default; missing translations fall back to English per field. Category names stay as stored in the database.
 
 ### Owner dashboard (authenticated)
 - **Authentication**: Email + password sign-in via Supabase Auth at `/login` (`app/login/page.tsx`, `components/login-form.tsx`). Invalid credentials show a user-facing error (no `console.log`).
@@ -40,7 +40,6 @@ Phase 4 tasks `P4-T1` through `P4-T4` are complete (image storage, image upload/
 - **Sign-out**: A Server Action (`signOut()` in `lib/actions.ts`) clears the session cookies server-side and redirects to `/login`.
 
 ### Planned (Phase 4)
-- **`P4-T5` - Guest menu languages (EN/ES/FR)**: Translate item names/descriptions and UI labels, with EN fallback for missing translations. The data model decision (per-language columns vs. a `menu_item_translations` table) is documented in `DB.md` when the task is implemented.
 - **`P4-T6` - Docs sync + phase close**: Sync `PRD.md`, `Tech.md`, `DB.md`, and `TASKS.md` with the final Phase 4 state.
 
 ## Environment Variables

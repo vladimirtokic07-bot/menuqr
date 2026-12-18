@@ -34,7 +34,16 @@ All timestamps are `timestamptz` (UTC), matching `docs/seed.sql`.
 - `image_url` (text, nullable)
 - `created_at` (timestamptz, default now())
 
-### 4. `menu_scans` (Analytics)
+### 4. `menu_item_translations` (P4-T5)
+- `id` (uuid, primary key)
+- `menu_item_id` (uuid, foreign key -> menu_items.id, `on delete cascade`)
+- `language` (text, check `in ('en', 'es', 'fr')`)
+- `name` (text)
+- `description` (text, nullable)
+
+English is the default language and lives on `menu_items.name` / `menu_items.description`; this table stores the ES/FR overrides. Missing translations fall back to English in app code (`lib/i18n.ts`), never in the database. Category names are not translated in P4-T5, and translation management from the dashboard is out of scope for this phase (rows are managed by `docs/seed.sql`).
+
+### 5. `menu_scans` (Analytics)
 - `id` (uuid, primary key)
 - `business_id` (uuid, foreign key -> businesses.id)
 - `scanned_at` (timestamptz, default now())
@@ -44,12 +53,13 @@ All timestamps are `timestamptz` (UTC), matching `docs/seed.sql`.
 - `businesses_slug_key` — unique on `businesses(slug)`
 - `categories_business_name_key` — unique on `categories(business_id, name)`
 - `menu_items_business_name_key` — unique on `menu_items(business_id, name)`
+- `menu_item_translations_item_language_key` — unique on `menu_item_translations(menu_item_id, language)`
 
 ## Owner Lookup Index
 - `businesses_owner_id_idx` — non-unique index on `businesses(owner_id)` (speeds up the owner RLS checks)
 
 ## Row Level Security (RLS)
-RLS is enabled on all four tables.
+RLS is enabled on all five tables.
 
 ### Public (anon) policies
 | Table | Policy | Command | Rule |
@@ -57,9 +67,10 @@ RLS is enabled on all four tables.
 | `businesses` | `public_read_businesses` | SELECT | `using (true)` |
 | `categories` | `public_read_categories` | SELECT | `using (true)` |
 | `menu_items` | `public_read_menu_items` | SELECT | `using (true)` |
+| `menu_item_translations` | `public_read_menu_item_translations` | SELECT | `using (true)` |
 | `menu_scans` | `public_insert_scans` | INSERT | `with check (true)` |
 
-Guests (anon role) can read the menu and insert scans only. There are no public UPDATE/DELETE policies.
+Guests (anon role) can read the menu and its translations and insert scans only. There are no public UPDATE/DELETE policies. `menu_item_translations` has no insert/update/delete policies or grants because translation management is not exposed yet; rows are managed by `docs/seed.sql`.
 
 ### Owner (authenticated) policies
 Every owner policy is scoped to `businesses.owner_id = auth.uid()` (directly, or through the business that owns the row). A NULL `owner_id` never equals `auth.uid()`, so unowned rows stay invisible and immutable (fail-closed).
@@ -76,7 +87,7 @@ Every owner policy is scoped to `businesses.owner_id = auth.uid()` (directly, or
 | `menu_items` | `owner_delete_menu_items` | DELETE | `business_id in (select id from businesses where owner_id = auth.uid())` |
 | `menu_scans` | `owner_select_menu_scans` | SELECT | `business_id in (select id from businesses where owner_id = auth.uid())` |
 
-The public `using (true)` SELECT policies stay active so the menu remains public by design. The owner SELECT policies are defensive/documentation only; isolation is enforced on WRITE (UPDATE / INSERT / DELETE).
+The public `using (true)` SELECT policies stay active so the menu remains public by design. The owner SELECT policies are defensive/documentation only; isolation is enforced on WRITE (UPDATE / INSERT / DELETE). `menu_item_translations` is not part of the owner write surface in Phase 4 (see the translation note above).
 
 ### Table privileges (grants)
 Postgres checks table privileges before RLS, so the `authenticated` role needs table-level grants before the owner policies are reachable:

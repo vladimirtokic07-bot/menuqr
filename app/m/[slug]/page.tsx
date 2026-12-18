@@ -5,6 +5,7 @@ import { after } from "next/server"
 import { supabase } from "@/lib/supabase"
 import { formatPrice } from "@/lib/format"
 import { hashIp } from "@/lib/hash"
+import { isLanguage, type ItemTranslations } from "@/lib/i18n"
 import { GuestMenuView, type GuestMenuItem } from "@/components/guest-menu-view"
 
 export const dynamic = "force-dynamic"
@@ -58,6 +59,36 @@ export default async function PublicMenuPage({ params }: PageProps) {
     .order("name")
     .order("id")
 
+  // Translations are a progressive enhancement: when the table is missing or
+  // the query fails, the guest menu still renders in the default English.
+  const translationsByItem = new Map<string, ItemTranslations>()
+  const itemIds = (items ?? []).map((item) => item.id)
+
+  if (itemIds.length > 0) {
+    const { data: translationRows, error: translationsError } = await supabase
+      .from("menu_item_translations")
+      .select("menu_item_id, language, name, description")
+      .in("menu_item_id", itemIds)
+
+    if (translationsError) {
+      console.error(
+        "Failed to load menu translations:",
+        translationsError.message,
+      )
+    } else {
+      for (const row of translationRows ?? []) {
+        if (!isLanguage(row.language)) continue
+
+        const itemTranslations = translationsByItem.get(row.menu_item_id) ?? {}
+        itemTranslations[row.language] = {
+          name: row.name,
+          description: row.description,
+        }
+        translationsByItem.set(row.menu_item_id, itemTranslations)
+      }
+    }
+  }
+
   const ipHash = hashIp(ip, SCAN_HASH_SALT)
   const businessId = business.id
 
@@ -94,6 +125,7 @@ export default async function PublicMenuPage({ params }: PageProps) {
     ],
     allergens: item.allergens ?? [],
     calories: item.calories ?? null,
+    translations: translationsByItem.get(item.id) ?? {},
   }))
 
   return (

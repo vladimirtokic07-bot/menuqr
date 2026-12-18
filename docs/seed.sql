@@ -3,7 +3,8 @@
 -- Works on BOTH a fresh DB and an existing DB (adds missing column + unique indexes).
 -- Re-running SYNCs existing rows to the perfected values below (source of truth),
 -- EXCEPT image_url: uploaded images are never cleared by a re-run.
--- 1 business, 5 categories, 6 menu_items. USD; seed rows have no images.
+-- 1 business, 5 categories, 6 menu_items, ES/FR translations. USD; seed rows
+-- have no images.
 
 create extension if not exists pgcrypto;
 
@@ -41,6 +42,14 @@ create table if not exists menu_items (
   created_at timestamptz not null default now()
 );
 
+create table if not exists menu_item_translations (
+  id uuid primary key default gen_random_uuid(),
+  menu_item_id uuid not null references menu_items(id) on delete cascade,
+  language text not null check (language in ('en', 'es', 'fr')),
+  name text not null,
+  description text
+);
+
 create table if not exists menu_scans (
   id uuid primary key default gen_random_uuid(),
   business_id uuid not null references businesses(id) on delete cascade,
@@ -53,6 +62,7 @@ alter table menu_items add column if not exists display_order integer not null d
 create unique index if not exists businesses_slug_key on businesses (slug);
 create unique index if not exists categories_business_name_key on categories (business_id, name);
 create unique index if not exists menu_items_business_name_key on menu_items (business_id, name);
+create unique index if not exists menu_item_translations_item_language_key on menu_item_translations (menu_item_id, language);
 
 -- ===== Ownership (P3-T2) =====
 -- owner_id is nullable by design: the existing olive-salt row has no owner
@@ -71,16 +81,19 @@ create index if not exists businesses_owner_id_idx on businesses (owner_id);
 alter table businesses enable row level security;
 alter table categories enable row level security;
 alter table menu_items enable row level security;
+alter table menu_item_translations enable row level security;
 alter table menu_scans enable row level security;
 
 drop policy if exists "public_read_businesses" on businesses;
 drop policy if exists "public_read_categories" on categories;
 drop policy if exists "public_read_menu_items"  on menu_items;
+drop policy if exists "public_read_menu_item_translations" on menu_item_translations;
 drop policy if exists "public_insert_scans"     on menu_scans;
 
 create policy "public_read_businesses" on businesses for select using (true);
 create policy "public_read_categories" on categories for select using (true);
 create policy "public_read_menu_items"  on menu_items  for select using (true);
+create policy "public_read_menu_item_translations" on menu_item_translations for select using (true);
 create policy "public_insert_scans"     on menu_scans  for insert with check (true);
 
 -- ===== Owner RLS policies (P3-T2) =====
@@ -176,6 +189,33 @@ on conflict (business_id, name) do update set
   calories       = excluded.calories;
   -- image_url is intentionally NOT overwritten: a re-run must never clear
   -- images uploaded from the dashboard. New rows still insert NULL above.
+
+-- ===== Seed: menu item translations (P4-T5) =====
+-- English is the default and lives on menu_items (name/description); only ES
+-- and FR rows are stored here. Missing translations fall back to English in
+-- lib/i18n.ts. Re-running updates existing translations in place.
+insert into menu_item_translations (menu_item_id, language, name, description)
+select m.id, tr.language, tr.name, tr.description
+from businesses b
+join menu_items m on m.business_id = b.id
+cross join (values
+  ('Whipped ricotta',     'es', 'Ricotta batida',          'Miel, sal marina, aceite de oliva y pan de masa madre'),
+  ('Garden bowl',         'es', 'Bol del huerto',          'Granos antiguos, verduras, aguacate y tahini'),
+  ('Roasted tomato soup', 'es', 'Sopa de tomate asado',    'Tomates asados lentamente, albahaca y nata'),
+  ('Roasted salmon',      'es', 'Salmón asado',            'Verduras cítricas, patatas crujientes y mantequilla de eneldo'),
+  ('Tiramisu',            'es', 'Tiramisú',                'Bizcochos bañados en espresso y mascarpone'),
+  ('Matcha latte',        'es', 'Latte de matcha',         'Matcha ceremonial, leche de avena y miel'),
+  ('Whipped ricotta',     'fr', 'Ricotta fouettée',        'Miel, sel de mer, huile d''olive et pain au levain'),
+  ('Garden bowl',         'fr', 'Bol du jardin',           'Graines anciennes, légumes verts, avocat et tahini'),
+  ('Roasted tomato soup', 'fr', 'Soupe de tomates rôties', 'Tomates rôties lentement, basilic et crème'),
+  ('Roasted salmon',      'fr', 'Saumon rôti',             'Légumes verts aux agrumes, pommes de terre croustillantes et beurre à l''aneth'),
+  ('Tiramisu',            'fr', 'Tiramisu',                'Biscuits imbibés d''espresso et mascarpone'),
+  ('Matcha latte',        'fr', 'Latte matcha',            'Matcha cérémonial, lait d''avoine et miel')
+) as tr(item_name, language, name, description)
+where b.slug = 'olive-salt' and m.name = tr.item_name
+on conflict (menu_item_id, language) do update set
+  name        = excluded.name,
+  description = excluded.description;
 
 -- ===== Scan tracking (T5): rolling 24h dedupe via SECURITY DEFINER =====
 -- Runs as the function owner, so the internal SELECT works even though the

@@ -3,6 +3,15 @@
 import { useMemo, useState } from "react"
 import { ChevronRight, Clock3, Flame, Leaf, Search, X } from "lucide-react"
 import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet"
+import {
+  DEFAULT_LANGUAGE,
+  SUPPORTED_LANGUAGES,
+  resolveItemText,
+  t,
+  translateBadge,
+  type ItemTranslations,
+  type Language,
+} from "@/lib/i18n"
 
 export type GuestMenuItem = {
   id: string
@@ -14,6 +23,7 @@ export type GuestMenuItem = {
   badges: string[]
   allergens: string[]
   calories: number | null
+  translations?: ItemTranslations
 }
 
 type GuestMenuViewProps = {
@@ -25,8 +35,8 @@ type GuestMenuViewProps = {
 export function GuestMenuView({ businessName, categories, items }: GuestMenuViewProps) {
   const [activeCategory, setActiveCategory] = useState("All")
   const [search, setSearch] = useState("")
-  const [selectedItem, setSelectedItem] = useState<GuestMenuItem | null>(null)
-  const [language, setLanguage] = useState("EN")
+  const [selectedItemId, setSelectedItemId] = useState<string | null>(null)
+  const [language, setLanguage] = useState<Language>(DEFAULT_LANGUAGE)
 
   const tabs = ["All", ...categories]
   const monogram = businessName
@@ -35,15 +45,28 @@ export function GuestMenuView({ businessName, categories, items }: GuestMenuView
     .join("")
     .toUpperCase()
 
+  const localizedItems = useMemo(
+    () =>
+      items.map((item) => ({
+        ...item,
+        ...resolveItemText(item, item.translations, language),
+      })),
+    [items, language],
+  )
+
   const filteredItems = useMemo(() => {
     const query = search.trim().toLowerCase()
-    return items.filter((item) => {
+    return localizedItems.filter((item) => {
       const matchesCategory = activeCategory === "All" || item.category === activeCategory
       const matchesSearch =
         !query || `${item.name} ${item.description}`.toLowerCase().includes(query)
       return matchesCategory && matchesSearch
     })
-  }, [activeCategory, search, items])
+  }, [activeCategory, search, localizedItems])
+
+  const selectedItem = selectedItemId
+    ? localizedItems.find((item) => item.id === selectedItemId) ?? null
+    : null
 
   return (
     <main className="min-h-screen bg-[#fbfaf6] pb-28 text-[#173b2d]">
@@ -56,30 +79,30 @@ export function GuestMenuView({ businessName, categories, items }: GuestMenuView
             <div>
               <p className="font-serif text-xl leading-tight text-[#173b2d]">{businessName}</p>
               <p className="mt-1 text-[11px] uppercase tracking-[0.15em] text-[#7c8177]">
-                Seasonal food · Good company
+                {t(language, "tagline")}
               </p>
             </div>
           </div>
           <div
             className="flex shrink-0 rounded-full border border-[#d8d7cc] bg-white/70 p-1 text-[10px] font-semibold tracking-[0.12em] text-[#8a8d84] shadow-sm"
-            aria-label="Choose language"
+            aria-label={t(language, "chooseLanguage")}
           >
-            {["EN", "ES", "FR"].map((item) => (
+            {SUPPORTED_LANGUAGES.map((code) => (
               <button
-                key={item}
+                key={code}
                 type="button"
-                onClick={() => setLanguage(item)}
+                onClick={() => setLanguage(code)}
                 className={`rounded-full px-2.5 py-1.5 transition-colors ${
-                  language === item ? "bg-[#173b2d] text-white" : "hover:text-[#173b2d]"
+                  language === code ? "bg-[#173b2d] text-white" : "hover:text-[#173b2d]"
                 }`}
-                aria-pressed={language === item}
+                aria-pressed={language === code}
               >
-                {item}
+                {code.toUpperCase()}
               </button>
             ))}
           </div>
         </header>
-        <section aria-label="Find a dish">
+        <section aria-label={t(language, "findDish")}>
           <div className="relative">
             <Search
               className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[#9a9d94]"
@@ -88,15 +111,15 @@ export function GuestMenuView({ businessName, categories, items }: GuestMenuView
             <input
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search the menu"
-              aria-label="Search the menu"
+              placeholder={t(language, "searchPlaceholder")}
+              aria-label={t(language, "searchPlaceholder")}
               className="h-12 w-full rounded-2xl border border-[#e3e1d8] bg-white pl-11 pr-4 text-sm text-[#173b2d] shadow-[0_6px_20px_rgba(39,56,44,0.04)] outline-none transition placeholder:text-[#a2a39d] focus:border-[#8da794] focus:ring-2 focus:ring-[#8da794]/20"
             />
           </div>
           <div
             className="scrollbar-none -mx-5 flex gap-2 overflow-x-auto px-5 py-5"
             role="tablist"
-            aria-label="Menu categories"
+            aria-label={t(language, "menuCategories")}
           >
             {tabs.map((category) => (
               <button
@@ -111,7 +134,7 @@ export function GuestMenuView({ businessName, categories, items }: GuestMenuView
                 role="tab"
                 aria-selected={activeCategory === category}
               >
-                {category}
+                {category === "All" ? t(language, "all") : category}
               </button>
             ))}
           </div>
@@ -120,13 +143,13 @@ export function GuestMenuView({ businessName, categories, items }: GuestMenuView
           <div className="mb-5 flex items-end justify-between">
             <div>
               <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#a06d42]">
-                Today&apos;s menu
+                {t(language, "todaysMenu")}
               </p>
               <h1
                 id="menu-heading"
                 className="mt-1 font-serif text-3xl tracking-tight text-[#173b2d]"
               >
-                Made for lingering
+                {t(language, "heading")}
               </h1>
             </div>
             <span className="flex items-center gap-1 pb-1 text-[11px] text-[#8b8f86]">
@@ -138,7 +161,7 @@ export function GuestMenuView({ businessName, categories, items }: GuestMenuView
               <button
                 key={item.id}
                 type="button"
-                onClick={() => setSelectedItem(item)}
+                onClick={() => setSelectedItemId(item.id)}
                 className="group flex w-full gap-4 rounded-3xl border border-[#e9e5da] bg-white/85 p-3 text-left shadow-[0_8px_24px_rgba(55,65,47,0.05)] transition hover:-translate-y-0.5 hover:shadow-[0_12px_28px_rgba(55,65,47,0.1)]"
               >
                 {item.imageUrl ? (
@@ -178,7 +201,7 @@ export function GuestMenuView({ businessName, categories, items }: GuestMenuView
                         ) : badge === "Spicy" ? (
                           <Flame className="size-3" />
                         ) : null}
-                        {badge}
+                        {translateBadge(language, badge)}
                       </span>
                     ))}
                   </span>
@@ -188,7 +211,7 @@ export function GuestMenuView({ businessName, categories, items }: GuestMenuView
             ))}
             {filteredItems.length === 0 && (
               <div className="rounded-3xl border border-dashed border-[#d8d7cc] bg-white/50 px-6 py-12 text-center text-sm text-[#7a8077]">
-                No dishes match your search.
+                {t(language, "noResults")}
               </div>
             )}
           </div>
@@ -197,14 +220,19 @@ export function GuestMenuView({ businessName, categories, items }: GuestMenuView
       <div className="fixed inset-x-0 bottom-0 z-20 border-t border-[#e5e1d5] bg-[#fbfaf6]/90 px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur-md">
         <button
           type="button"
-          onClick={() => window.alert("Your waiter has been notified.")}
+          onClick={() => window.alert(t(language, "waiterNotified"))}
           className="mx-auto flex h-12 w-full max-w-xl items-center justify-center rounded-2xl bg-[#173b2d] text-sm font-semibold text-white shadow-[0_8px_24px_rgba(23,59,45,0.2)] transition hover:bg-[#24533f]"
         >
-          Call waiter
+          {t(language, "callWaiter")}
         </button>
       </div>
 
-      <Sheet open={selectedItem !== null} onOpenChange={(open) => !open && setSelectedItem(null)}>
+      <Sheet
+        open={selectedItem !== null}
+        onOpenChange={(open) => {
+          if (!open) setSelectedItemId(null)
+        }}
+      >
         <SheetContent
           side="bottom"
           showCloseButton={false}
@@ -227,7 +255,7 @@ export function GuestMenuView({ businessName, categories, items }: GuestMenuView
                   render={
                     <button
                       type="button"
-                      aria-label="Close details"
+                      aria-label={t(language, "closeDetails")}
                       className="absolute right-4 top-4 flex size-10 items-center justify-center rounded-full bg-emerald-950/85 text-white shadow-lg backdrop-blur-sm transition hover:bg-emerald-950"
                     />
                   }
@@ -251,17 +279,17 @@ export function GuestMenuView({ businessName, categories, items }: GuestMenuView
                 <div className="grid grid-cols-2 gap-3">
                   <div className="rounded-2xl bg-white p-4">
                     <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#93988e]">
-                      Allergens
+                      {t(language, "allergens")}
                     </p>
                     <p className="mt-2 text-sm text-[#173b2d]">
                       {selectedItem.allergens.length > 0
                         ? selectedItem.allergens.join(" · ")
-                        : "None"}
+                        : t(language, "none")}
                     </p>
                   </div>
                   <div className="rounded-2xl bg-white p-4">
                     <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#93988e]">
-                      Nutrition
+                      {t(language, "nutrition")}
                     </p>
                     <p className="mt-2 text-sm text-[#173b2d]">
                       {selectedItem.calories != null ? `${selectedItem.calories} kcal` : "—"}
