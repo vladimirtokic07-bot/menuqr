@@ -1,4 +1,6 @@
-# MenuQR - Task Board (Phase 2: Database integration)
+# MenuQR - Task Board
+
+Scope: Phase 2 (database integration), Phase 3 (owner dashboard & analytics), Phase 4 (images & languages).
 
 Legend: [ ] todo | [x] done
 Rule: one task in progress at a time. Loop per task: spec -> plan -> review -> act -> verify -> commit.

@@ -5,6 +5,7 @@
 - **Language**: TypeScript (Strict mode)
 - **Styling**: Tailwind CSS 4.x + shadcn/ui components
 - **Database & Auth**: Supabase (PostgreSQL, Row Level Security; `@supabase/ssr` for cookie-based auth)
+- **Storage**: Supabase Storage bucket `menu-item-images` (public, 2 MB limit, JPG/PNG/WebP)
 - **QR codes**: `qrcode.react`
 - **Testing**: Vitest (`pnpm test` runs `vitest run`)
 - **Package Manager**: pnpm

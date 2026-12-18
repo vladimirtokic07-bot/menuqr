@@ -1,5 +1,7 @@
 # MenuQR - Database Schema (Supabase)
 
+All timestamps are `timestamptz` (UTC), matching `docs/seed.sql`.
+
 ## Tables
 
 ### 1. `businesses`
@@ -7,7 +9,7 @@
 - `name` (text, e.g., "Olive & Salt")
 - `slug` (text, unique, e.g., "olive-salt")
 - `owner_id` (uuid, nullable, foreign key -> auth.users.id, `on delete set null`)
-- `created_at` (timestamp)
+- `created_at` (timestamptz, default now())
 
 ### 2. `categories`
 - `id` (uuid, primary key)
@@ -35,7 +37,7 @@
 ### 4. `menu_scans` (Analytics)
 - `id` (uuid, primary key)
 - `business_id` (uuid, foreign key -> businesses.id)
-- `scanned_at` (timestamp, default now())
+- `scanned_at` (timestamptz, default now())
 - `ip_hash` (text, anonymized)
 
 ## Unique Indexes

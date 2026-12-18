@@ -1,9 +1,9 @@
--- MenuQR seed - blueprint for a fresh Supabase project (Phase 2).
+-- MenuQR seed - blueprint for a fresh Supabase project (Phases 2-4).
 -- Safe to re-run: idempotent (ON CONFLICT DO UPDATE + DROP POLICY IF EXISTS).
 -- Works on BOTH a fresh DB and an existing DB (adds missing column + unique indexes).
 -- Re-running SYNCs existing rows to the perfected values below (source of truth),
 -- EXCEPT image_url: uploaded images are never cleared by a re-run.
--- 1 business, 5 categories, 6 menu_items. USD, no images (MVP).
+-- 1 business, 5 categories, 6 menu_items. USD; seed rows have no images.
 
 create extension if not exists pgcrypto;
 
